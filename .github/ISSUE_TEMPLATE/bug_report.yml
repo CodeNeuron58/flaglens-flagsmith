@@ -1,0 +1,36 @@
+name: Bug report
+description: Something in FlagLens doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please **never paste your API key**. FlagLens' log (FlagLens: Show Log) doesn't contain it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: server
+    attributes:
+      label: Flagsmith server
+      options:
+        - Self-hosted (Docker)
+        - Self-hosted (other)
+        - Flagsmith Cloud
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: FlagLens 0.1.0, VS Code 1.95, Flagsmith 2.x
+  - type: textarea
+    id: log
+    attributes:
+      label: FlagLens log
+      description: Output of "FlagLens: Show Log", if relevant.
+      render: text
