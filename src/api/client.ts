@@ -113,17 +113,21 @@ export class FlagsmithClient {
    * through the versioning endpoint and publish a new version immediately.
    */
   async setFeatureEnabled(
-    environment: Pick<Environment, 'api_key' | 'use_v2_feature_versioning'>,
-    state: Pick<FeatureState, 'id' | 'feature'>,
+    environment: Pick<Environment, 'id' | 'api_key' | 'use_v2_feature_versioning'>,
+    state: Pick<FeatureState, 'id' | 'feature' | 'feature_state_value'>,
     enabled: boolean,
   ): Promise<void> {
     const envKey = encodeURIComponent(environment.api_key);
     if (environment.use_v2_feature_versioning) {
-      await this.request(`/environments/${envKey}/features/${state.feature}/versions/`, {
+      // The versioning routes take the numeric environment id, and the server
+      // requires the value on every update, so the current one is sent back.
+      await this.request(`/environments/${environment.id}/features/${state.feature}/versions/`, {
         method: 'POST',
         body: JSON.stringify({
           publish_immediately: true,
-          feature_states_to_update: [{ feature_segment: null, enabled }],
+          feature_states_to_update: [
+            { feature_segment: null, enabled, feature_state_value: typedValue(state.feature_state_value) },
+          ],
         }),
       });
       return;
@@ -255,6 +259,13 @@ export function normaliseFeatureState(raw: RawFeatureState): FeatureState {
           : (typed.string_value ?? typed.integer_value ?? typed.boolean_value ?? null);
   }
   return { ...raw, feature, feature_state_value: (value ?? null) as FlagValue };
+}
+
+/** Converts a plain value into the typed shape the write endpoints expect. */
+export function typedValue(value: FlagValue): TypedValue {
+  if (typeof value === 'boolean') return { type: 'bool', boolean_value: value };
+  if (typeof value === 'number' && Number.isInteger(value)) return { type: 'int', integer_value: value };
+  return { type: 'unicode', string_value: value === null ? null : String(value) };
 }
 
 function isPaginated<T>(body: unknown): body is Paginated<T> {

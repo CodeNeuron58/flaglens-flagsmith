@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FlagsmithApiError, FlagsmithClient } from '../../src/api/client';
+import { FlagsmithApiError, FlagsmithClient, typedValue } from '../../src/api/client';
 import { fakeFetch, json, page, type RecordedCall } from './helpers';
 
 const SERVER = 'http://localhost:8000';
@@ -167,18 +167,31 @@ describe('FlagsmithClient', () => {
 
   it('toggles with PATCH on classic environments', async () => {
     const { api, calls } = client({ 'PATCH /environments/env1/featurestates/5/': { id: 5 } });
-    await api.setFeatureEnabled({ api_key: 'env1' }, { id: 5, feature: 10 }, true);
+    await api.setFeatureEnabled({ id: 3, api_key: 'env1' }, { id: 5, feature: 10, feature_state_value: null }, true);
     expect(calls[0].method).toBe('PATCH');
     expect(calls[0].body).toEqual({ enabled: true });
   });
 
   it('toggles through the versioning endpoint on v2-versioned environments', async () => {
-    const { api, calls } = client({ 'POST /environments/env1/features/10/versions/': json({}, 201) });
-    await api.setFeatureEnabled({ api_key: 'env1', use_v2_feature_versioning: true }, { id: 5, feature: 10 }, false);
+    const { api, calls } = client({ 'POST /environments/3/features/10/versions/': json({}, 201) });
+    await api.setFeatureEnabled(
+      { id: 3, api_key: 'env1', use_v2_feature_versioning: true },
+      { id: 5, feature: 10, feature_state_value: 'blue' },
+      false,
+    );
     expect(calls[0].method).toBe('POST');
     expect(calls[0].body).toMatchObject({
       publish_immediately: true,
-      feature_states_to_update: [{ feature_segment: null, enabled: false }],
+      feature_states_to_update: [
+        { feature_segment: null, enabled: false, feature_state_value: { type: 'unicode', string_value: 'blue' } },
+      ],
     });
+  });
+
+  it('sends values in the typed shape', () => {
+    expect(typedValue(7)).toEqual({ type: 'int', integer_value: 7 });
+    expect(typedValue(true)).toEqual({ type: 'bool', boolean_value: true });
+    expect(typedValue(1.5)).toEqual({ type: 'unicode', string_value: '1.5' });
+    expect(typedValue(null)).toEqual({ type: 'unicode', string_value: null });
   });
 });
