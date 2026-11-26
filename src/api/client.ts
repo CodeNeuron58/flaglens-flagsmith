@@ -7,6 +7,7 @@ import type {
   Environment,
   Feature,
   FeatureState,
+  FlagValue,
   Paginated,
   Project,
 } from './types';
@@ -84,10 +85,12 @@ export class FlagsmithClient {
 
   /** Environment-level states only (identity and segment overrides are filtered out). */
   async listFeatureStates(environmentKey: string): Promise<FeatureState[]> {
-    const states = await this.getAll<FeatureState>(
+    const states = await this.getAll<RawFeatureState>(
       `/environments/${encodeURIComponent(environmentKey)}/featurestates/`,
     );
-    return states.filter((s) => s.identity == null && s.feature_segment == null);
+    return states
+      .filter((s) => s.identity == null && s.feature_segment == null)
+      .map(normaliseFeatureState);
   }
 
   // ---- writes ------------------------------------------------------------
@@ -224,6 +227,34 @@ export class FlagsmithClient {
       );
     }
   }
+}
+
+/** Some serializers nest the feature and the typed value; accept both shapes. */
+type RawFeatureState = Omit<FeatureState, 'feature' | 'feature_state_value'> & {
+  feature: number | { id: number };
+  feature_state_value: FlagValue | TypedValue | undefined;
+};
+
+interface TypedValue {
+  type?: string;
+  string_value?: string | null;
+  integer_value?: number | null;
+  boolean_value?: boolean | null;
+}
+
+export function normaliseFeatureState(raw: RawFeatureState): FeatureState {
+  const feature = typeof raw.feature === 'object' && raw.feature !== null ? raw.feature.id : raw.feature;
+  let value = raw.feature_state_value;
+  if (value !== null && typeof value === 'object') {
+    const typed = value as TypedValue;
+    value =
+      typed.type === 'int'
+        ? (typed.integer_value ?? null)
+        : typed.type === 'bool'
+          ? (typed.boolean_value ?? null)
+          : (typed.string_value ?? typed.integer_value ?? typed.boolean_value ?? null);
+  }
+  return { ...raw, feature, feature_state_value: (value ?? null) as FlagValue };
 }
 
 function isPaginated<T>(body: unknown): body is Paginated<T> {

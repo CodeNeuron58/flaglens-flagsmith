@@ -69,6 +69,22 @@ describe('FlagsmithClient', () => {
     expect(states.map((s) => s.id)).toEqual([1]);
   });
 
+  it('normalises nested features and typed values', async () => {
+    const { api } = client({
+      'GET /environments/env1/featurestates/': page([
+        { id: 1, feature: { id: 10, name: 'a' }, enabled: true, feature_state_value: { type: 'unicode', string_value: 'blue' } },
+        { id: 2, feature: 11, enabled: true, feature_state_value: { type: 'int', integer_value: 3 } },
+        { id: 3, feature: 12, enabled: false, feature_state_value: 'plain' },
+      ]),
+    });
+    const states = await api.listFeatureStates('env1');
+    expect(states.map((s) => [s.feature, s.feature_state_value])).toEqual([
+      [10, 'blue'],
+      [11, 3],
+      [12, 'plain'],
+    ]);
+  });
+
   it('maps 401 to a friendly auth error without leaking the key', async () => {
     const { api } = client({ 'GET /projects/': () => json({ detail: 'Invalid token.' }, 401) });
     const err = await expectApiError(api.listProjects());
