@@ -3,6 +3,10 @@
 import * as vscode from 'vscode';
 import { Credentials } from './config';
 import { createFlag } from './features/createFlag';
+import { FlagDiagnostics } from './features/diagnostics';
+import { ALL_DOCUMENTS, FlagIndex } from './features/flagIndex';
+import { FlagHoverProvider } from './features/hover';
+import { FlagQuickFixProvider } from './features/quickfix';
 import { Session } from './session';
 import { FlagsTreeProvider, type FlagNode } from './views/flagsTree';
 import { StatusBar } from './views/statusBar';
@@ -16,6 +20,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     showCollapseAll: true,
   });
 
+  const index = new FlagIndex(log);
+
   const updateTreeDescription = () => {
     treeView.description = session.serverDisplayName;
   };
@@ -25,7 +31,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     session,
     tree,
     treeView,
+    index,
     new StatusBar(session),
+    new FlagDiagnostics(session, index),
+    vscode.languages.registerHoverProvider(ALL_DOCUMENTS, new FlagHoverProvider(session, index)),
+    vscode.languages.registerCodeActionsProvider(
+      ALL_DOCUMENTS,
+      new FlagQuickFixProvider(session),
+      FlagQuickFixProvider.metadata,
+    ),
     session.cache.onDidChange(updateTreeDescription),
 
     vscode.commands.registerCommand('flaglens.connect', () => session.connect()),
