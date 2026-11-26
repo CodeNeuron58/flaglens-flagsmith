@@ -93,7 +93,7 @@ function knownFlag(md: vscode.MarkdownString, session: Session, feature: Feature
     md.appendMarkdown('| Environment | State | Value | |\n|---|---|---|---|\n');
     for (const { environment, state } of rows) {
       const stateCell = !state ? '—' : state.enabled ? '$(pass-filled) **on**' : '$(circle-large-outline) off';
-      const value = formatValue(state?.feature_state_value, 32);
+      const value = formatValue(state?.feature_state_value, 48);
       const valueCell = value ? `\`${tableSafe(value)}\`` : '';
       const toggle = state
         ? `[${state.enabled ? 'Turn off' : 'Turn on'}](${commandLink('flaglens.toggleFlag', [feature.name, environment.id])})`
