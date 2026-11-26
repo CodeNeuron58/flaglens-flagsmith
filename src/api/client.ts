@@ -1,0 +1,328 @@
+// The only module that talks to Flagsmith. Pure: no VS Code imports, so it is unit-tested
+// with a mocked fetch. Every request sends `Authorization: Api-Key <key>` to the configured
+// server; the key never appears in error messages.
+
+import type {
+  CreateFeatureInput,
+  Environment,
+  Feature,
+  FeatureState,
+  Paginated,
+  Project,
+} from './types';
+import { apiBase } from './url';
+
+export type ApiErrorKind =
+  | 'unreachable'
+  | 'timeout'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'notFound'
+  | 'badRequest'
+  | 'server'
+  | 'invalidResponse';
+
+export class FlagsmithApiError extends Error {
+  constructor(
+    message: string,
+    readonly kind: ApiErrorKind,
+    readonly status?: number,
+  ) {
+    super(message);
+    this.name = 'FlagsmithApiError';
+  }
+
+  /** True when reconnecting with a different key is the likely fix. */
+  get isAuthError(): boolean {
+    return this.kind === 'unauthorized';
+  }
+}
+
+export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+export interface ClientOptions {
+  fetch?: FetchLike;
+  timeoutMs?: number;
+  /** Safety cap on pages followed per list call. */
+  maxPages?: number;
+}
+
+const DEFAULT_TIMEOUT_MS = 15_000;
+const DEFAULT_MAX_PAGES = 200;
+const PAGE_SIZE = 100;
+
+export class FlagsmithClient {
+  private readonly base: string;
+  private readonly fetchImpl: FetchLike;
+  private readonly timeoutMs: number;
+  private readonly maxPages: number;
+
+  constructor(
+    readonly serverUrl: string,
+    private readonly apiKey: string,
+    options: ClientOptions = {},
+  ) {
+    this.base = apiBase(serverUrl);
+    this.fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
+    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
+  }
+
+  // ---- reads -------------------------------------------------------------
+
+  listProjects(): Promise<Project[]> {
+    return this.getAll<Project>('/projects/');
+  }
+
+  listEnvironments(projectId: number): Promise<Environment[]> {
+    return this.getAll<Environment>(`/environments/?project=${projectId}`);
+  }
+
+  listFeatures(projectId: number): Promise<Feature[]> {
+    return this.getAll<Feature>(`/projects/${projectId}/features/`);
+  }
+
+  /** Environment-level states only (identity and segment overrides are filtered out). */
+  async listFeatureStates(environmentKey: string): Promise<FeatureState[]> {
+    const states = await this.getAll<FeatureState>(
+      `/environments/${encodeURIComponent(environmentKey)}/featurestates/`,
+    );
+    return states.filter((s) => s.identity == null && s.feature_segment == null);
+  }
+
+  // ---- writes ------------------------------------------------------------
+
+  createFeature(projectId: number, input: CreateFeatureInput): Promise<Feature> {
+    return this.request<Feature>(`/projects/${projectId}/features/`, {
+      method: 'POST',
+      body: JSON.stringify({
+        name: input.name,
+        description: input.description ?? '',
+        default_enabled: input.default_enabled ?? false,
+        initial_value: input.initial_value ?? null,
+      }),
+    });
+  }
+
+  /**
+   * Turns a flag on or off in one environment.
+   * Environments with v2 feature versioning reject direct feature-state edits, so they go
+   * through the versioning endpoint and publish a new version immediately.
+   */
+  async setFeatureEnabled(
+    environment: Pick<Environment, 'api_key' | 'use_v2_feature_versioning'>,
+    state: Pick<FeatureState, 'id' | 'feature'>,
+    enabled: boolean,
+  ): Promise<void> {
+    const envKey = encodeURIComponent(environment.api_key);
+    if (environment.use_v2_feature_versioning) {
+      await this.request(`/environments/${envKey}/features/${state.feature}/versions/`, {
+        method: 'POST',
+        body: JSON.stringify({
+          publish_immediately: true,
+          feature_states_to_update: [{ feature_segment: null, enabled }],
+        }),
+      });
+      return;
+    }
+    await this.request(`/environments/${envKey}/featurestates/${state.id}/`, {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled }),
+    });
+  }
+
+  // ---- plumbing ----------------------------------------------------------
+
+  /** Follows `next` links until every page is loaded. Accepts plain arrays too. */
+  private async getAll<T>(path: string): Promise<T[]> {
+    const items: T[] = [];
+    let next: string | null = withPageSize(path);
+    let pages = 0;
+    while (next) {
+      if (++pages > this.maxPages) {
+        throw new FlagsmithApiError(
+          `Stopped after ${this.maxPages} pages while loading ${stripQuery(path)}.`,
+          'invalidResponse',
+        );
+      }
+      const body: unknown = await this.request<unknown>(next);
+      if (Array.isArray(body)) {
+        items.push(...(body as T[]));
+        break;
+      }
+      if (!isPaginated<T>(body)) {
+        throw new FlagsmithApiError(
+          `Unexpected response from ${stripQuery(path)}: not a list.`,
+          'invalidResponse',
+        );
+      }
+      items.push(...body.results);
+      next = body.next ? this.relativeNext(body.next) : null;
+    }
+    return items;
+  }
+
+  /**
+   * Servers behind a proxy can return `next` links with the wrong host or scheme,
+   * so keep only the path and query and resolve them against our base URL.
+   */
+  private relativeNext(next: string): string {
+    try {
+      const url = new URL(next, this.base);
+      const idx = url.pathname.lastIndexOf('/api/v1/');
+      const rel = idx >= 0 ? url.pathname.slice(idx + '/api/v1'.length) : url.pathname;
+      return `${rel}${url.search}`;
+    } catch {
+      return next;
+    }
+  }
+
+  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const url = `${this.base}${path}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    let response: Response;
+    try {
+      response = await this.fetchImpl(url, {
+        ...init,
+        signal: controller.signal,
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          Authorization: `Api-Key ${this.apiKey}`,
+          ...(init.headers as Record<string, string> | undefined),
+        },
+      });
+    } catch (err) {
+      if (controller.signal.aborted) {
+        throw new FlagsmithApiError(
+          `Flagsmith at ${this.serverUrl} did not respond within ${Math.round(this.timeoutMs / 1000)} s.`,
+          'timeout',
+        );
+      }
+      throw new FlagsmithApiError(
+        `Can't reach Flagsmith at ${this.serverUrl}. Check the URL and that the server is running.${causeSuffix(err)}`,
+        'unreachable',
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (!response.ok) {
+      throw await toApiError(response, this.serverUrl, stripQuery(path));
+    }
+    if (response.status === 204) return undefined as T;
+    const text = await response.text();
+    if (!text) return undefined as T;
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new FlagsmithApiError(
+        `Flagsmith at ${this.serverUrl} returned something that isn't JSON. Is this the API URL (not a different site)?`,
+        'invalidResponse',
+        response.status,
+      );
+    }
+  }
+}
+
+function isPaginated<T>(body: unknown): body is Paginated<T> {
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    Array.isArray((body as { results?: unknown }).results)
+  );
+}
+
+function withPageSize(path: string): string {
+  return `${path}${path.includes('?') ? '&' : '?'}page_size=${PAGE_SIZE}`;
+}
+
+function stripQuery(path: string): string {
+  const i = path.indexOf('?');
+  return i >= 0 ? path.slice(0, i) : path;
+}
+
+function causeSuffix(err: unknown): string {
+  const cause = (err as { cause?: { code?: string } } | undefined)?.cause;
+  return cause?.code ? ` (${cause.code})` : '';
+}
+
+async function toApiError(
+  response: Response,
+  serverUrl: string,
+  path: string,
+): Promise<FlagsmithApiError> {
+  const detail = await readDetail(response);
+  switch (response.status) {
+    case 401:
+      return new FlagsmithApiError(
+        'Flagsmith rejected the API key. Reconnect with a valid Organisation API key.',
+        'unauthorized',
+        401,
+      );
+    case 403:
+      return new FlagsmithApiError(
+        `The API key isn't allowed to do this${detail ? `: ${detail}` : '.'}`,
+        'forbidden',
+        403,
+      );
+    case 404:
+      return new FlagsmithApiError(
+        `Not found: ${path} on ${serverUrl}. Check the server URL points at your Flagsmith API.`,
+        'notFound',
+        404,
+      );
+    default:
+      if (response.status >= 400 && response.status < 500) {
+        return new FlagsmithApiError(
+          detail ? `Flagsmith refused the request: ${detail}` : `Flagsmith refused the request (HTTP ${response.status}).`,
+          'badRequest',
+          response.status,
+        );
+      }
+      return new FlagsmithApiError(
+        `Flagsmith server error (HTTP ${response.status}). Try again in a moment.`,
+        'server',
+        response.status,
+      );
+  }
+}
+
+/** Pulls a human-readable reason out of a DRF-style error body. */
+async function readDetail(response: Response): Promise<string | undefined> {
+  let text: string;
+  try {
+    text = await response.text();
+  } catch {
+    return undefined;
+  }
+  if (!text) return undefined;
+  try {
+    const body = JSON.parse(text) as unknown;
+    return flattenDetail(body)?.slice(0, 300);
+  } catch {
+    return undefined;
+  }
+}
+
+function flattenDetail(body: unknown): string | undefined {
+  if (typeof body === 'string') return body;
+  if (Array.isArray(body)) {
+    const parts = body.map(flattenDetail).filter(Boolean);
+    return parts.length ? parts.join(' ') : undefined;
+  }
+  if (body && typeof body === 'object') {
+    const obj = body as Record<string, unknown>;
+    if (typeof obj.detail === 'string') return obj.detail;
+    const parts = Object.entries(obj)
+      .map(([key, value]) => {
+        const text = flattenDetail(value);
+        if (!text) return undefined;
+        return key === 'non_field_errors' ? text : `${key}: ${text}`;
+      })
+      .filter(Boolean);
+    return parts.length ? parts.join('; ') : undefined;
+  }
+  return undefined;
+}
