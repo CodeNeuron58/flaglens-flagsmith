@@ -33,9 +33,239 @@
     "onLanguage:typescript",
     "onLanguage:javascriptreact",
     "onLanguage:typescriptreact",
-    "onLanguage:python"
+    "onLanguage:python",
+    "onStartupFinished"
   ],
-  "contributes": {},
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "flaglens",
+          "title": "FlagLens",
+          "icon": "media/flag.svg"
+        }
+      ]
+    },
+    "views": {
+      "flaglens": [
+        {
+          "id": "flaglens.flags",
+          "name": "Flags",
+          "icon": "media/flag.svg",
+          "contextualTitle": "FlagLens"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "flaglens.flags",
+        "contents": "Connect FlagLens to a Flagsmith server (self-hosted or Flagsmith Cloud) to see your flags here, get hovers and catch flag-name typos.\n[Connect to Flagsmith](command:flaglens.connect)\nYou need the server URL and an Organisation API key. The key is kept in VS Code secret storage.\n[Read the quick start](https://github.com/CodeNeuron58/flaglens-flagsmith#quick-start)",
+        "when": "!flaglens.connected"
+      }
+    ],
+    "commands": [
+      {
+        "command": "flaglens.connect",
+        "title": "Connect to Flagsmith",
+        "category": "FlagLens",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "flaglens.signOut",
+        "title": "Sign Out",
+        "category": "FlagLens",
+        "icon": "$(sign-out)"
+      },
+      {
+        "command": "flaglens.refresh",
+        "title": "Refresh Flags",
+        "category": "FlagLens",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "flaglens.selectEnvironment",
+        "title": "Select Environment",
+        "category": "FlagLens",
+        "icon": "$(server-environment)"
+      },
+      {
+        "command": "flaglens.selectProject",
+        "title": "Select Project",
+        "category": "FlagLens",
+        "icon": "$(project)"
+      },
+      {
+        "command": "flaglens.createFlag",
+        "title": "Create Flag",
+        "category": "FlagLens",
+        "icon": "$(add)"
+      },
+      {
+        "command": "flaglens.openInDashboard",
+        "title": "Open in Flagsmith",
+        "category": "FlagLens",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "flaglens.copyFlagName",
+        "title": "Copy Flag Name",
+        "category": "FlagLens",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "flaglens.showOutput",
+        "title": "Show Log",
+        "category": "FlagLens"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "flaglens.createFlag",
+          "when": "view == flaglens.flags && flaglens.connected",
+          "group": "navigation@1"
+        },
+        {
+          "command": "flaglens.refresh",
+          "when": "view == flaglens.flags && flaglens.connected",
+          "group": "navigation@2"
+        },
+        {
+          "command": "flaglens.selectEnvironment",
+          "when": "view == flaglens.flags && flaglens.connected",
+          "group": "more@1"
+        },
+        {
+          "command": "flaglens.selectProject",
+          "when": "view == flaglens.flags && flaglens.connected",
+          "group": "more@2"
+        },
+        {
+          "command": "flaglens.connect",
+          "when": "view == flaglens.flags",
+          "group": "more@3"
+        },
+        {
+          "command": "flaglens.signOut",
+          "when": "view == flaglens.flags && flaglens.connected",
+          "group": "more@4"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "flaglens.openInDashboard",
+          "when": "view == flaglens.flags && viewItem =~ /^flag/",
+          "group": "inline@2"
+        },
+        {
+          "command": "flaglens.copyFlagName",
+          "when": "view == flaglens.flags && viewItem =~ /^flag/",
+          "group": "1_copy"
+        },
+        {
+          "command": "flaglens.openInDashboard",
+          "when": "view == flaglens.flags && viewItem =~ /^flag/",
+          "group": "2_open"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "flaglens.copyFlagName",
+          "when": "false"
+        },
+        {
+          "command": "flaglens.signOut",
+          "when": "flaglens.connected"
+        },
+        {
+          "command": "flaglens.selectEnvironment",
+          "when": "flaglens.connected"
+        },
+        {
+          "command": "flaglens.selectProject",
+          "when": "flaglens.connected"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "FlagLens",
+      "properties": {
+        "flaglens.serverUrl": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Flagsmith server URL, e.g. `http://localhost:8000` for self-hosted or `https://api.flagsmith.com` for Flagsmith Cloud. Set it with **FlagLens: Connect to Flagsmith**; the API key is stored in secret storage, never here.",
+          "order": 0
+        },
+        "flaglens.dashboardUrl": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Dashboard URL used for \"Open in Flagsmith\" links. Leave empty to derive it from the server URL (`app.flagsmith.com` for Cloud, the same origin for self-hosted).",
+          "order": 1
+        },
+        "flaglens.refreshIntervalSeconds": {
+          "type": "number",
+          "default": 60,
+          "minimum": 0,
+          "markdownDescription": "How often to reload flags from Flagsmith, in seconds. `0` turns off automatic refresh (use **FlagLens: Refresh Flags**).",
+          "order": 2
+        },
+        "flaglens.productionEnvironmentPattern": {
+          "type": "string",
+          "default": "prod|live",
+          "markdownDescription": "Case-insensitive regular expression. Environments whose name matches get an extra confirmation before a toggle.",
+          "order": 3
+        },
+        "flaglens.languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "javascript",
+            "javascriptreact",
+            "typescript",
+            "typescriptreact",
+            "python"
+          ],
+          "markdownDescription": "Language IDs FlagLens scans for flag keys.",
+          "order": 4
+        },
+        "flaglens.detection.useDefaultPatterns": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Detect the standard Flagsmith SDK calls (`hasFeature`, `getValue`, `isFeatureEnabled`, `getFeatureValue`, `getFlag`, `is_feature_enabled`, `get_feature_value`, `get_flag`, `useFlags([...])`).",
+          "order": 5
+        },
+        "flaglens.detection.customPatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Extra JavaScript regular expressions for in-house wrappers. Put the flag key in a named group `key`, e.g. `isOn\\(\\s*[\"'](?<key>[\\w.-]+)[\"']`. Without a `key` group, the last capturing group is used.",
+          "order": 6
+        },
+        "flaglens.diagnostics.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Warn about flag keys that don't exist in Flagsmith.",
+          "order": 7
+        },
+        "flaglens.diagnostics.requireFlagsmithReference": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Only warn in files that mention `flagsmith` (an import, client or hook). Avoids false warnings from unrelated `getValue('…')` calls.",
+          "order": 8
+        },
+        "flaglens.codeLens.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show a summary such as `on in dev · off in prod` above each flag check.",
+          "order": 9
+        }
+      }
+    }
+  },
   "scripts": {
     "compile": "npm run typecheck && node esbuild.mjs",
     "build": "node esbuild.mjs --production",
