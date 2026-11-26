@@ -95,11 +95,7 @@ export class Session implements vscode.Disposable {
       return false;
     }
 
-    await this.credentials.storeApiKey(serverUrl, apiKey.trim());
-    this.serverUrl = serverUrl; // set before saving so the settings listener sees no change
-    await saveServerUrl(serverUrl);
-    this.useClient(serverUrl, apiKey.trim());
-    await this.refresh({ silent: true });
+    await this.useCredentials(serverUrl, apiKey.trim());
 
     if (this.cache.projects.length > 1) await this.selectProject();
     const project = this.cache.project;
@@ -109,6 +105,15 @@ export class Session implements vscode.Disposable {
         : `FlagLens connected to ${serverLabel(serverUrl)}, but the organisation has no projects yet.`,
     );
     return true;
+  }
+
+  /** Stores a verified URL and key, then loads the flags. */
+  async useCredentials(serverUrl: string, apiKey: string): Promise<void> {
+    await this.credentials.storeApiKey(serverUrl, apiKey);
+    this.serverUrl = serverUrl; // set before saving so the settings listener sees no change
+    await saveServerUrl(serverUrl);
+    this.useClient(serverUrl, apiKey);
+    await this.refresh({ silent: true });
   }
 
   async signOut(): Promise<void> {

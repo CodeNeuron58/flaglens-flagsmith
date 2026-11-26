@@ -14,7 +14,12 @@ import { Session } from './session';
 import { FlagsTreeProvider, type FlagNode } from './views/flagsTree';
 import { StatusBar } from './views/statusBar';
 
-export async function activate(context: vscode.ExtensionContext): Promise<void> {
+/** Only returned when VS Code runs the extension under test. */
+export interface FlagLensTestApi {
+  session: Session;
+}
+
+export async function activate(context: vscode.ExtensionContext): Promise<FlagLensTestApi | undefined> {
   const log = vscode.window.createOutputChannel('FlagLens');
   const session = new Session(new Credentials(context), log);
   const tree = new FlagsTreeProvider(session);
@@ -80,6 +85,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   log.appendLine('FlagLens activated.');
   await session.restore();
   updateTreeDescription();
+
+  return context.extensionMode === vscode.ExtensionMode.Test ? { session } : undefined;
 }
 
 export function deactivate(): void {}

@@ -318,6 +318,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:smoke": "node test/smoke/runTest.cjs",
+    "test:live": "node test/smoke/runLive.cjs",
     "package": "vsce package --no-dependencies",
     "vscode:prepublish": "npm run build"
   },

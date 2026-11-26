@@ -34,6 +34,7 @@ configuration opens `demo/shop` directly. Code changes rebuild automatically
 | `npm run typecheck` | TypeScript, no emit |
 | `npm test` | Vitest unit tests (pure modules) |
 | `npm run test:smoke` | Launches VS Code and checks the extension activates (run `npm run build` first) |
+| `npm run test:live` | Runs the extension against the demo server: connect, typo warning, quick fixes, hover, CodeLens (needs `bash demo/start.sh` and `npm run build`) |
 | `npm run package` | Builds the `.vsix` |
 
 CI runs all of these on every push and pull request.
