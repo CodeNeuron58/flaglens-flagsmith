@@ -1,0 +1,112 @@
+// Demo shop: a single page whose checkout, banner and theme come from Flagsmith flags.
+// Open http://localhost:3000 — the page refreshes every few seconds so flag changes show up.
+
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { Flagsmith } = require('flagsmith-nodejs');
+
+const config = loadDemoEnv();
+const PORT = Number(process.env.PORT || 3000);
+
+const flagsmith = new Flagsmith({
+  environmentKey: config.FLAGSMITH_ENVIRONMENT_KEY,
+  apiUrl: `${config.FLAGSMITH_URL}/api/v1/`,
+});
+
+async function renderShop() {
+  const flags = await flagsmith.getEnvironmentFlags();
+
+  const showNewCheckout = flags.isFeatureEnabled('new_chekout');
+  const banner = flags.isFeatureEnabled('banner_text') ? flags.getFeatureValue('banner_text') : null;
+  const darkMode = flags.isFeatureEnabled('dark_mode');
+  const freeShipping = flags.isFeatureEnabled('free_shipping');
+  const buttonColor = flags.getFeatureValue('checkout_button_color') || 'blue';
+
+  return page({ showNewCheckout, banner, darkMode, freeShipping, buttonColor });
+}
+
+function page({ showNewCheckout, banner, darkMode, freeShipping, buttonColor }) {
+  const checkout = showNewCheckout
+    ? `<section class="checkout new">
+         <h2>One-page checkout <span class="pill">new</span></h2>
+         <p>Pay in one step with saved details.</p>
+         <button style="background:${escapeHtml(buttonColor)}">Pay now</button>
+       </section>`
+    : `<section class="checkout old">
+         <h2>Checkout</h2>
+         <p>Step 1 of 3: shipping address</p>
+         <button style="background:${escapeHtml(buttonColor)}">Continue</button>
+       </section>`;
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="3">
+  <title>Demo Shop</title>
+  <style>
+    :root { color-scheme: ${darkMode ? 'dark' : 'light'}; }
+    body { font-family: system-ui, sans-serif; margin: 0; background: ${darkMode ? '#16181d' : '#f6f7f9'}; color: ${darkMode ? '#e8e8e8' : '#1d1f24'}; }
+    .banner { background: #6633ff; color: #fff; padding: .6rem 1rem; text-align: center; font-weight: 600; }
+    main { max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
+    .item, .checkout { background: ${darkMode ? '#22252c' : '#fff'}; border-radius: 12px; padding: 1.2rem 1.4rem; margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+    .checkout.new { outline: 2px solid #22a06b; }
+    button { color: #fff; border: 0; border-radius: 8px; padding: .7rem 1.4rem; font-size: 1rem; cursor: pointer; }
+    .pill { font-size: .7rem; background: #22a06b; color: #fff; border-radius: 99px; padding: .15rem .5rem; vertical-align: middle; }
+    footer { font-size: .8rem; opacity: .6; text-align: center; margin-top: 2rem; }
+  </style>
+</head>
+<body>
+  ${banner ? `<div class="banner">${escapeHtml(String(banner))}</div>` : ''}
+  <main>
+    <h1>Demo Shop</h1>
+    <div class="item">
+      <strong>FlagLens hoodie</strong> · $49
+      <p>${freeShipping ? 'Free shipping' : 'Shipping: $5'}</p>
+    </div>
+    ${checkout}
+    <footer>Flags served by self-hosted Flagsmith at ${escapeHtml(config.FLAGSMITH_URL)}</footer>
+  </main>
+</body>
+</html>`;
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.url !== '/' && !req.url.startsWith('/?')) {
+    res.writeHead(404).end('Not found');
+    return;
+  }
+  try {
+    const html = await renderShop();
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
+  } catch (err) {
+    res.writeHead(500, { 'Content-Type': 'text/plain' }).end(`Could not load flags from Flagsmith: ${err.message}`);
+  }
+});
+
+server.listen(PORT, () => {
+  console.log(`Demo shop running at http://localhost:${PORT}`);
+});
+
+function loadDemoEnv() {
+  const values = { ...process.env };
+  const file = path.join(__dirname, '..', '.flaglens-demo.env');
+  if (fs.existsSync(file)) {
+    for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+      const match = line.match(/^([A-Z_]+)=(.*)$/);
+      if (match && !process.env[match[1]]) values[match[1]] = match[2];
+    }
+  }
+  if (!values.FLAGSMITH_ENVIRONMENT_KEY) {
+    console.error('Missing FLAGSMITH_ENVIRONMENT_KEY. Run "node demo/seed.mjs" first (or demo/start.sh).');
+    process.exit(1);
+  }
+  values.FLAGSMITH_URL = (values.FLAGSMITH_URL || 'http://localhost:8000').replace(/\/+$/, '');
+  return values;
+}
+
+function escapeHtml(text) {
+  return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}

@@ -1,0 +1,13 @@
+{
+  "name": "flaglens-demo-shop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tiny shop that reads its flags from self-hosted Flagsmith. Used in the FlagLens demo.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "flagsmith-nodejs": "^8.1.2"
+  }
+}

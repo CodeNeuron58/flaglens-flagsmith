@@ -1,0 +1,46 @@
+# Self-hosted Flagsmith for the FlagLens demo: API + dashboard on http://localhost:8000.
+# Based on Flagsmith's own docker-compose quick start, trimmed to what the demo needs.
+# Demo-only settings: do not use this file for a real deployment.
+
+name: flaglens-demo
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_PASSWORD: flaglens-demo
+      POSTGRES_DB: flagsmith
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -d flagsmith -U postgres']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  flagsmith:
+    image: flagsmith/flagsmith:latest
+    environment:
+      DATABASE_URL: postgresql://postgres:flaglens-demo@postgres:5432/flagsmith
+      ENVIRONMENT: production
+      DJANGO_ALLOWED_HOSTS: '*'
+      DJANGO_SECRET_KEY: flaglens-demo-not-a-secret
+      FLAGSMITH_DOMAIN: localhost:8000
+      ALLOW_ADMIN_INITIATION_VIA_CLI: 'true'
+      # No separate task processor container: run background tasks inline.
+      TASK_RUN_METHOD: SYNCHRONOUSLY
+      ENABLE_ADMIN_ACCESS_USER_PASS: 'true'
+      PREVENT_SIGNUP: 'false'
+    ports:
+      - '8000:8000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'python -c "import urllib.request; urllib.request.urlopen(\"http://localhost:8000/health\")"']
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  pgdata:
