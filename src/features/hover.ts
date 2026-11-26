@@ -13,6 +13,7 @@ export const HOVER_COMMANDS = [
   'flaglens.connect',
   'flaglens.refresh',
   'flaglens.createFlag',
+  'flaglens.toggleFlag',
   'flaglens.openInDashboard',
 ];
 
@@ -89,12 +90,15 @@ function knownFlag(md: vscode.MarkdownString, session: Session, feature: Feature
   if (!rows.length) {
     md.appendMarkdown('_No environments in this project._\n\n');
   } else {
-    md.appendMarkdown('| Environment | State | Value |\n|---|---|---|\n');
+    md.appendMarkdown('| Environment | State | Value | |\n|---|---|---|---|\n');
     for (const { environment, state } of rows) {
       const stateCell = !state ? '—' : state.enabled ? '$(pass-filled) **on**' : '$(circle-large-outline) off';
       const value = formatValue(state?.feature_state_value, 32);
       const valueCell = value ? `\`${tableSafe(value)}\`` : '';
-      md.appendMarkdown(`| ${tableSafe(escapeMd(environment.name))} | ${stateCell} | ${valueCell} |\n`);
+      const toggle = state
+        ? `[${state.enabled ? 'Turn off' : 'Turn on'}](${commandLink('flaglens.toggleFlag', [feature.name, environment.id])})`
+        : '';
+      md.appendMarkdown(`| ${tableSafe(escapeMd(environment.name))} | ${stateCell} | ${valueCell} | ${toggle} |\n`);
     }
     md.appendMarkdown('\n');
   }
