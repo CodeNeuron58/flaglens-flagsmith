@@ -1,0 +1,28 @@
+# Private docs (plans, notes) — never commit
+private/
+
+# GSD planning docs (local only)
+.planning/
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+out/
+*.vsix
+
+# Test artifacts
+.vscode-test/
+coverage/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+demo/.flaglens-demo.env
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
