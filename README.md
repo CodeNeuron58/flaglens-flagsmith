@@ -160,6 +160,9 @@ list contents in a group named `list` (each quoted string inside becomes a key).
 - FlagLens collects **no telemetry**.
 - Changes (create, toggle) always go through a command you run, and toggles ask for
   confirmation.
+- A repository can't weaken this: `flaglens.productionEnvironmentPattern` is read from
+  your user settings only, and in Restricted Mode (an untrusted folder) FlagLens ignores
+  the workspace's `serverUrl`, `dashboardUrl` and `detection.customPatterns`.
 
 Use a dedicated API key for FlagLens and revoke it in the dashboard when you no longer need it.
 

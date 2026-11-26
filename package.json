@@ -34,6 +34,17 @@
     "vscode": "^1.85.0"
   },
   "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In Restricted Mode, FlagLens ignores the workspace's server URL, dashboard URL and custom detection patterns, so an untrusted repository can't redirect your API key, your links or run its own regular expressions.",
+      "restrictedConfigurations": [
+        "flaglens.serverUrl",
+        "flaglens.dashboardUrl",
+        "flaglens.detection.customPatterns"
+      ]
+    }
+  },
   "activationEvents": [
     "onLanguage:javascript",
     "onLanguage:typescript",
@@ -255,7 +266,8 @@
         "flaglens.productionEnvironmentPattern": {
           "type": "string",
           "default": "prod|live",
-          "markdownDescription": "Case-insensitive regular expression. Environments whose name matches get an extra confirmation before a toggle.",
+          "markdownDescription": "Case-insensitive regular expression. Environments whose name matches get an extra confirmation before a toggle. User settings only, so a repository can't turn the extra confirmation off.",
+          "scope": "application",
           "order": 3
         },
         "flaglens.languages": {
