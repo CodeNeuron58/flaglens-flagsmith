@@ -28,6 +28,21 @@ export function shortEnvName(name: string): string {
   return known[lower] ?? (name.length > 12 ? `${name.slice(0, 11)}…` : name);
 }
 
+/**
+ * One-line summary across environments, e.g. "on in dev · off in staging · off in prod".
+ * Collapses to counts when there are many environments.
+ */
+export function stateSummary(rows: { name: string; enabled: boolean | undefined }[], maxListed = 4): string {
+  if (!rows.length) return 'no environments';
+  if (rows.length > maxListed) {
+    const on = rows.filter((r) => r.enabled).length;
+    return `on in ${on}/${rows.length} environments`;
+  }
+  return rows
+    .map((r) => `${r.enabled === undefined ? '—' : r.enabled ? 'on' : 'off'} in ${shortEnvName(r.name)}`)
+    .join(' · ');
+}
+
 export interface SplitPart {
   label: string;
   percentage: number;

@@ -1,5 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { formatSplit, formatValue, multivariateSplit, shortEnvName, stateWord } from '../../src/format';
+import {
+  formatSplit,
+  formatValue,
+  multivariateSplit,
+  shortEnvName,
+  stateSummary,
+  stateWord,
+} from '../../src/format';
+
+describe('stateSummary', () => {
+  it('lists each environment', () => {
+    expect(
+      stateSummary([
+        { name: 'Development', enabled: true },
+        { name: 'Staging', enabled: false },
+        { name: 'Production', enabled: undefined },
+      ]),
+    ).toBe('on in dev · off in staging · — in prod');
+  });
+
+  it('collapses many environments to a count', () => {
+    const rows = Array.from({ length: 6 }, (_, i) => ({ name: `env${i}`, enabled: i < 2 }));
+    expect(stateSummary(rows)).toBe('on in 2/6 environments');
+  });
+});
 
 describe('formatValue', () => {
   it('quotes strings and leaves numbers and booleans bare', () => {
