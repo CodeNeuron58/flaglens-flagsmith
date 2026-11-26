@@ -37,7 +37,8 @@ export async function createFlag(
   options: { quiet?: boolean } = {},
 ): Promise<Feature | undefined> {
   const { cache } = session;
-  if (!cache.connected) {
+  const client = cache.currentClient;
+  if (!client) {
     await session.promptConnect();
     return undefined;
   }
@@ -58,11 +59,17 @@ export async function createFlag(
     return cache.getFeature(flagName);
   }
 
+  // The name prompt waits for the user; the connection or project may have changed meanwhile.
+  if (cache.currentClient !== client || cache.project?.id !== project.id) {
+    vscode.window.showWarningMessage(`FlagLens: the Flagsmith connection changed, so "${flagName}" was not created.`);
+    return undefined;
+  }
+
   let feature: Feature;
   try {
     feature = await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Notification, title: `Creating flag "${flagName}"…` },
-      () => cache.currentClient!.createFeature(project.id, { name: flagName, default_enabled: false }),
+      () => client.createFeature(project.id, { name: flagName, default_enabled: false }),
     );
   } catch (err) {
     session.log.appendLine(`Create flag "${flagName}" failed: ${errorMessage(err)}`);

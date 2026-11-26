@@ -17,7 +17,8 @@ import type { FlagIndex } from './flagIndex';
  */
 export async function toggleFlag(session: Session, index: FlagIndex, arg?: unknown, envArg?: unknown): Promise<void> {
   const { cache } = session;
-  if (!cache.connected) return session.promptConnect();
+  const client = cache.currentClient;
+  if (!client) return session.promptConnect();
   if (!cache.hasData) {
     vscode.window.showWarningMessage('FlagLens: flags are still loading. Try again in a moment.');
     return;
@@ -71,10 +72,16 @@ export async function toggleFlag(session: Session, index: FlagIndex, arg?: unkno
     if (second !== confirmLabel) return;
   }
 
+  // The dialogs above wait for the user; the connection may have changed meanwhile.
+  if (cache.currentClient !== client) {
+    vscode.window.showWarningMessage(`FlagLens: the Flagsmith connection changed, so "${feature.name}" was not changed.`);
+    return;
+  }
+
   try {
     await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Notification, title: `${verb === 'Turn on' ? 'Turning on' : 'Turning off'} "${feature.name}" in ${environment.name}…` },
-      () => cache.currentClient!.setFeatureEnabled(environment, state, enable),
+      () => client.setFeatureEnabled(environment, state, enable),
     );
   } catch (err) {
     session.log.appendLine(`Toggle "${feature.name}" in ${environment.name} failed: ${errorMessage(err)}`);
