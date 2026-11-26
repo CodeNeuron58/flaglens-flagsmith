@@ -5,6 +5,12 @@
   "version": "0.1.0",
   "publisher": "flaglens",
   "license": "BSD-3-Clause",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#4B2DD0",
+    "theme": "dark"
+  },
+  "pricing": "Free",
   "repository": {
     "type": "git",
     "url": "https://github.com/CodeNeuron58/flaglens-flagsmith.git"
@@ -311,6 +317,7 @@
     "lint": "eslint src test",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:smoke": "node test/smoke/runTest.cjs",
     "package": "vsce package --no-dependencies",
     "vscode:prepublish": "npm run build"
   },
