@@ -116,6 +116,26 @@
         "command": "flaglens.showOutput",
         "title": "Show Log",
         "category": "FlagLens"
+      },
+      {
+        "command": "flaglens.toggleFlag",
+        "title": "Toggle Flag",
+        "category": "FlagLens",
+        "icon": "$(arrow-swap)"
+      },
+      {
+        "command": "flaglens.wrapSelection",
+        "title": "Wrap Selection in Flag",
+        "category": "FlagLens",
+        "icon": "$(symbol-boolean)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "flaglens.wrapSelection",
+        "key": "ctrl+alt+f",
+        "mac": "cmd+alt+f",
+        "when": "editorTextFocus && editorHasSelection && !editorReadonly"
       }
     ],
     "menus": {
@@ -151,7 +171,24 @@
           "group": "more@4"
         }
       ],
+      "editor/context": [
+        {
+          "command": "flaglens.wrapSelection",
+          "when": "editorHasSelection && !editorReadonly && resourceLangId =~ /^(javascript|typescript|javascriptreact|typescriptreact|python)$/",
+          "group": "1_modification@9"
+        }
+      ],
       "view/item/context": [
+        {
+          "command": "flaglens.toggleFlag",
+          "when": "view == flaglens.flags && viewItem =~ /^flag/",
+          "group": "inline@1"
+        },
+        {
+          "command": "flaglens.toggleFlag",
+          "when": "view == flaglens.flags && viewItem =~ /^flag/",
+          "group": "0_toggle"
+        },
         {
           "command": "flaglens.openInDashboard",
           "when": "view == flaglens.flags && viewItem =~ /^flag/",

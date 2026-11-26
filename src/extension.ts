@@ -6,7 +6,10 @@ import { createFlag } from './features/createFlag';
 import { FlagDiagnostics } from './features/diagnostics';
 import { ALL_DOCUMENTS, FlagIndex } from './features/flagIndex';
 import { FlagHoverProvider } from './features/hover';
+import { FlagCodeLensProvider } from './features/codeLens';
 import { FlagQuickFixProvider } from './features/quickfix';
+import { toggleFlag } from './features/toggle';
+import { wrapSelectionInFlag } from './features/wrap';
 import { Session } from './session';
 import { FlagsTreeProvider, type FlagNode } from './views/flagsTree';
 import { StatusBar } from './views/statusBar';
@@ -21,6 +24,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   });
 
   const index = new FlagIndex(log);
+  const codeLens = new FlagCodeLensProvider(session, index);
 
   const updateTreeDescription = () => {
     treeView.description = session.serverDisplayName;
@@ -40,7 +44,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       new FlagQuickFixProvider(session),
       FlagQuickFixProvider.metadata,
     ),
+    codeLens,
+    vscode.languages.registerCodeLensProvider(ALL_DOCUMENTS, codeLens),
     session.cache.onDidChange(updateTreeDescription),
+
+    vscode.commands.registerCommand('flaglens.toggleFlag', (arg?: unknown, env?: unknown) =>
+      toggleFlag(session, index, arg, env),
+    ),
+    vscode.commands.registerCommand('flaglens.wrapSelection', () => wrapSelectionInFlag(session, context)),
 
     vscode.commands.registerCommand('flaglens.connect', () => session.connect()),
     vscode.commands.registerCommand('flaglens.signOut', () => session.signOut()),
