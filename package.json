@@ -1,0 +1,62 @@
+{
+  "name": "flaglens-flagsmith",
+  "displayName": "FlagLens for Flagsmith (Community)",
+  "description": "Live Flagsmith flag states, typo warnings and one-click flag creation inside VS Code. Works with self-hosted Flagsmith and Flagsmith Cloud. Community extension, not affiliated with Flagsmith.",
+  "version": "0.1.0",
+  "publisher": "flaglens",
+  "license": "BSD-3-Clause",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeNeuron58/flaglens-flagsmith.git"
+  },
+  "bugs": {
+    "url": "https://github.com/CodeNeuron58/flaglens-flagsmith/issues"
+  },
+  "homepage": "https://github.com/CodeNeuron58/flaglens-flagsmith#readme",
+  "keywords": [
+    "flagsmith",
+    "feature flags",
+    "feature toggles",
+    "self-hosted",
+    "remote config"
+  ],
+  "categories": [
+    "Other",
+    "Linters"
+  ],
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onLanguage:javascript",
+    "onLanguage:typescript",
+    "onLanguage:javascriptreact",
+    "onLanguage:typescriptreact",
+    "onLanguage:python"
+  ],
+  "contributes": {},
+  "scripts": {
+    "compile": "npm run typecheck && node esbuild.mjs",
+    "build": "node esbuild.mjs --production",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "package": "vsce package --no-dependencies",
+    "vscode:prepublish": "npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "@types/vscode": "1.85.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.15.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}
