@@ -92,6 +92,33 @@ describe('FlagCache', () => {
     expect(cache.project?.name).toBe('Blog');
   });
 
+  it('reloads when the project changes during a refresh', async () => {
+    let switchProject: (() => Promise<void>) | undefined;
+    let second: Promise<void> | undefined;
+    const { cache } = connectedCache(
+      demoRoutes({
+        'GET /projects/': page([
+          { id: 1, name: 'Shop', organisation: 1 },
+          { id: 2, name: 'Blog', organisation: 1 },
+        ]),
+        // While the background load is fetching project 1's flags, the user picks project 2.
+        'GET /projects/1/features/': () => {
+          if (switchProject) second = switchProject();
+          switchProject = undefined;
+          return json(page([{ id: 100, name: 'new_checkout' }]));
+        },
+        'GET /projects/2/features/': page([]),
+      }),
+    );
+    switchProject = () => {
+      cache.preferredProjectId = 2;
+      return cache.refresh();
+    };
+    await cache.refresh();
+    await second;
+    expect(cache.project?.name).toBe('Blog');
+  });
+
   it('notifies listeners and clears on disconnect', async () => {
     const { cache } = connectedCache();
     const listener = vi.fn();

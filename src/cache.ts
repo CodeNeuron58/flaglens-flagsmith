@@ -20,6 +20,8 @@ export class FlagCache {
   private client: FlagsmithClient | undefined;
   private generation = 0;
   private inflight: Promise<void> | undefined;
+  /** The preferred project the in-flight load was started with. */
+  private inflightProjectId: number | undefined;
   private readonly listeners = new Set<Listener>();
 
   private _status: CacheStatus = 'disconnected';
@@ -65,16 +67,22 @@ export class FlagCache {
   }
 
   /**
-   * Reloads everything. Concurrent calls share one request.
+   * Reloads everything. Concurrent calls share one request, unless the
+   * preferred project changed since it started: then a new load runs after it,
+   * so switching project never leaves the old project's flags on screen.
    * On failure the previous data stays available and `status` becomes 'error'.
    */
   refresh(): Promise<void> {
     if (!this.client) return Promise.resolve();
-    if (this.inflight) return this.inflight;
+    if (this.inflight) {
+      if (this.inflightProjectId === this.preferredProjectId) return this.inflight;
+      return this.inflight.catch(() => undefined).then(() => this.refresh());
+    }
     const run = this.load(this.client, this.generation).finally(() => {
       if (this.inflight === run) this.inflight = undefined;
     });
     this.inflight = run;
+    this.inflightProjectId = this.preferredProjectId;
     return run;
   }
 
