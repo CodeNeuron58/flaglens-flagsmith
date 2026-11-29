@@ -14,10 +14,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-BSD--3--Clause-blue.svg" alt="BSD-3-Clause"></a>
 </p>
 
-<!-- Hero GIF: a typo being caught, then the experiment card. Record and save as media/hero.gif
-(under 5 MB), then uncomment:
-<p align="center"><img src="https://raw.githubusercontent.com/CodeNeuron58/flaglens-flagsmith/main/media/hero.gif" alt="FlagLens catching a flag-name typo" width="800"></p>
--->
+<p align="center"><img src="https://raw.githubusercontent.com/CodeNeuron58/flaglens-flagsmith/main/media/hero.gif" alt="FlagLens catching a flag-name typo, then the shop shipping the new checkout" width="900"></p>
+
+<!-- Demo video: add the YouTube link here, e.g. <p align="center"><a href="https://youtu.be/..."><b>▶ Watch the 2½-minute demo</b></a></p> -->
 
 A mistyped flag name doesn't crash anything. The SDK quietly returns `false`, and your new
 feature never ships. A mistyped *metric event* is worse: the experiment runs for days and
@@ -64,8 +63,18 @@ FlagLens does both, in VS Code.
 | **04 Ship the winner**: win probability per version, roll the winner out with the same flag | Hover the flag: the **experiment card** shows users, conversions, lift, the 95% credible interval and chance to beat control per variant; **Open panel** shows them as charts. **Roll out the winner** ends the experiment and serves it. |
 | **After the round** | Rolling out offers **Clean Up the Code**: FlagLens removes the A/B checks and keeps the winning variation's code, then offers to archive the flag. |
 
-<!-- Feature GIFs (each under 5 MB): media/sidebar.gif, media/hover.gif, media/quickfix.gif,
-     media/wrap-ab.gif, media/experiment.gif, media/cleanup.gif -->
+### See it in action
+
+**Round 01: Wrap as A/B Test.** Select code, name the flag and the variant: FlagLens creates the
+multivariate flag in Flagsmith and writes the experiment check.
+
+<p align="center"><img src="https://raw.githubusercontent.com/CodeNeuron58/flaglens-flagsmith/main/media/wrap-ab.gif" alt="Wrap as A/B Test creating a flag and writing the experiment check" width="900"></p>
+
+**Round 04: ship the winner, then clean up.** The experiment panel shows conversions, the credible
+interval and the chance to beat control; Refresh, roll out the winner, and Clean Up removes the A/B
+check from the code.
+
+<p align="center"><img src="https://raw.githubusercontent.com/CodeNeuron58/flaglens-flagsmith/main/media/experiment.gif" alt="Experiment panel, roll out the winner, and clean up" width="900"></p>
 
 ## Features
 
