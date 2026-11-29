@@ -31,6 +31,9 @@ services:
       TASK_RUN_METHOD: SYNCHRONOUSLY
       ENABLE_ADMIN_ACCESS_USER_PASS: 'true'
       PREVENT_SIGNUP: 'false'
+      # Experimentation (beta): experiments, metrics and the "Flagsmith database" warehouse,
+      # which stores events in this same Postgres. Evaluation only, as Flagsmith's docs say.
+      EXPERIMENTATION_ENABLED: 'true'
     ports:
       - '8000:8000'
     depends_on:

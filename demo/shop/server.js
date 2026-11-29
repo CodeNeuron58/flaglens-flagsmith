@@ -1,10 +1,12 @@
-// Demo shop: a single page whose checkout, banner and theme come from Flagsmith flags.
-// Open http://localhost:3000 — the page refreshes every few seconds so flag changes show up.
+// Demo shop: a single page whose checkout, banner and theme come from Flagsmith flags, plus an
+// A/B test of the checkout button colour (Flagsmith Experimentation).
+// Open http://localhost:3000. The page refreshes every few seconds so flag changes show up.
 
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { Flagsmith } = require('flagsmith-nodejs');
+const crypto = require('node:crypto');
+const { Flagsmith } = require('@flagsmith/nodejs');
 
 const config = loadDemoEnv();
 const PORT = Number(process.env.PORT || 3000);
@@ -12,31 +14,44 @@ const PORT = Number(process.env.PORT || 3000);
 const flagsmith = new Flagsmith({
   environmentKey: config.FLAGSMITH_ENVIRONMENT_KEY,
   apiUrl: `${config.FLAGSMITH_URL}/api/v1/`,
+  // Experiment exposures and conversions go to the self-hosted events endpoint
+  // (the "Flagsmith database" warehouse). The SDK appends v1/events.
+  enableEvents: true,
+  eventProcessorConfig: { eventsApiUrl: `${config.FLAGSMITH_URL}/api/`, flushInterval: 2000 },
 });
 
-async function renderShop() {
+async function renderShop(visitorId, bought) {
   const flags = await flagsmith.getEnvironmentFlags();
 
   const showNewCheckout = flags.isFeatureEnabled('new_chekout');
   const banner = flags.isFeatureEnabled('banner_text') ? flags.getFeatureValue('banner_text') : null;
   const darkMode = flags.isFeatureEnabled('dark_mode');
   const freeShipping = flags.isFeatureEnabled('free_shipping');
-  const buttonColor = flags.getFeatureValue('checkout_button_color') || 'blue';
 
-  return page({ showNewCheckout, banner, darkMode, freeShipping, buttonColor });
+  // The A/B test: each visitor gets one colour, and the call records the exposure.
+  const buttonColor = (await flagsmith.getExperimentFlag('checkout_button_color', visitorId)).value || 'blue';
+
+  return page({ showNewCheckout, banner, darkMode, freeShipping, buttonColor, bought });
 }
 
-function page({ showNewCheckout, banner, darkMode, freeShipping, buttonColor }) {
+function recordPurchase(visitorId) {
+  // The conversion the experiment's metric counts.
+  flagsmith.trackEvent('Purchase', { identifier: visitorId, value: 49 });
+}
+
+function page({ showNewCheckout, banner, darkMode, freeShipping, buttonColor, bought }) {
+  const button = (label) =>
+    `<form method="post" action="/buy"><button style="background:${escapeHtml(String(buttonColor))}">${label}</button></form>`;
   const checkout = showNewCheckout
     ? `<section class="checkout new">
          <h2>One-page checkout <span class="pill">new</span></h2>
          <p>Pay in one step with saved details.</p>
-         <button style="background:${escapeHtml(buttonColor)}">Pay now</button>
+         ${button('Pay now')}
        </section>`
     : `<section class="checkout old">
          <h2>Checkout</h2>
          <p>Step 1 of 3: shipping address</p>
-         <button style="background:${escapeHtml(buttonColor)}">Continue</button>
+         ${button('Continue')}
        </section>`;
 
   return `<!doctype html>
@@ -44,7 +59,7 @@ function page({ showNewCheckout, banner, darkMode, freeShipping, buttonColor }) 
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="3">
+  <meta http-equiv="refresh" content="3; url=/">
   <title>Demo Shop</title>
   <style>
     :root { color-scheme: ${darkMode ? 'dark' : 'light'}; }
@@ -55,6 +70,7 @@ function page({ showNewCheckout, banner, darkMode, freeShipping, buttonColor }) 
     .checkout.new { outline: 2px solid #22a06b; }
     button { color: #fff; border: 0; border-radius: 8px; padding: .7rem 1.4rem; font-size: 1rem; cursor: pointer; }
     .pill { font-size: .7rem; background: #22a06b; color: #fff; border-radius: 99px; padding: .15rem .5rem; vertical-align: middle; }
+    .thanks { background: #22a06b; color: #fff; border-radius: 8px; padding: .6rem 1rem; margin-bottom: 1rem; }
     footer { font-size: .8rem; opacity: .6; text-align: center; margin-top: 2rem; }
   </style>
 </head>
@@ -62,6 +78,7 @@ function page({ showNewCheckout, banner, darkMode, freeShipping, buttonColor }) 
   ${banner ? `<div class="banner">${escapeHtml(String(banner))}</div>` : ''}
   <main>
     <h1>Demo Shop</h1>
+    ${bought ? '<div class="thanks">Thanks for your order!</div>' : ''}
     <div class="item">
       <strong>FlagLens hoodie</strong> · $49
       <p>${freeShipping ? 'Free shipping' : 'Shipping: $5'}</p>
@@ -74,13 +91,20 @@ function page({ showNewCheckout, banner, darkMode, freeShipping, buttonColor }) 
 }
 
 const server = http.createServer(async (req, res) => {
-  if (req.url !== '/' && !req.url.startsWith('/?')) {
-    res.writeHead(404).end('Not found');
-    return;
-  }
+  const visitorId = visitorFrom(req) ?? `visitor-${crypto.randomUUID()}`;
+  const cookie = `flaglens_visitor=${visitorId}; Path=/; SameSite=Lax; Max-Age=31536000`;
   try {
-    const html = await renderShop();
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
+    if (req.method === 'POST' && req.url === '/buy') {
+      recordPurchase(visitorId);
+      res.writeHead(303, { Location: '/?bought=1', 'Set-Cookie': cookie }).end();
+      return;
+    }
+    if (req.url !== '/' && !req.url.startsWith('/?')) {
+      res.writeHead(404).end('Not found');
+      return;
+    }
+    const html = await renderShop(visitorId, req.url.includes('bought=1'));
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': cookie }).end(html);
   } catch (err) {
     res.writeHead(500, { 'Content-Type': 'text/plain' }).end(`Could not load flags from Flagsmith: ${err.message}`);
   }
@@ -89,6 +113,16 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`Demo shop running at http://localhost:${PORT}`);
 });
+
+process.on('SIGINT', async () => {
+  await flagsmith.close?.(); // flush buffered events
+  process.exit(0);
+});
+
+function visitorFrom(req) {
+  const match = /(?:^|;\s*)flaglens_visitor=([\w-]+)/.exec(req.headers.cookie ?? '');
+  return match?.[1];
+}
 
 function loadDemoEnv() {
   const values = { ...process.env };

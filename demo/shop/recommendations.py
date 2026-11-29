@@ -25,3 +25,14 @@ def recommendations(user_id: str) -> list[str]:
         items.append("Night-owl sticker pack")
 
     return items
+
+
+def checkout_button(user_id: str) -> str:
+    """The A/B test from the Node shop, in Python (needs flagsmith 6.3+ with events on)."""
+    flag = flagsmith.get_experiment_flag("checkout_button_color", identifier=user_id)
+    return flag.value or "blue"
+
+
+def record_purchase(user_id: str) -> None:
+    # The metric counts "purchase": hover the event to see which metric uses it.
+    flagsmith.track_event("purchase", identifier=user_id, value=49)

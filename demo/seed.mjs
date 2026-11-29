@@ -177,6 +177,7 @@ async function ensureFlags(project) {
       body.multivariate_options = flag.multivariate.map((o) => ({
         type: 'unicode',
         string_value: o.value,
+        key: o.value, // experiments report exposures by variant key
         default_percentage_allocation: o.percentage,
       }));
     }

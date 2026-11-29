@@ -8,6 +8,6 @@
     "start": "node server.js"
   },
   "dependencies": {
-    "flagsmith-nodejs": "^8.1.2"
+    "@flagsmith/nodejs": "^9.5.0"
   }
 }
