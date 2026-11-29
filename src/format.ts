@@ -53,12 +53,26 @@ export interface SplitPart {
  * Each option gets its environment allocation (or the default); the remainder is the control value.
  * Returns undefined for flags without multivariate options.
  */
+/**
+ * The split to show: the environment's, or, when `rollout` is given (a running experiment),
+ * the experiment's own split and control value.
+ */
 export function multivariateSplit(
   feature: Pick<Feature, 'multivariate_options'>,
   state: Pick<FeatureState, 'feature_state_value' | 'multivariate_feature_state_values'> | undefined,
+  rollout?: {
+    feature_state_value?: { value?: string };
+    multivariate_feature_state_values?: { multivariate_feature_option: number; percentage_allocation: number }[];
+  },
 ): SplitPart[] | undefined {
   const options = feature.multivariate_options ?? [];
   if (!options.length) return undefined;
+  if (rollout) {
+    state = {
+      feature_state_value: rollout.feature_state_value?.value ?? state?.feature_state_value ?? null,
+      multivariate_feature_state_values: rollout.multivariate_feature_state_values ?? [],
+    };
+  }
   const perEnv = new Map(
     (state?.multivariate_feature_state_values ?? []).map((v) => [
       v.multivariate_feature_option,
@@ -75,6 +89,20 @@ export function multivariateSplit(
     { label: `control ${formatValue(state?.feature_state_value, 24) || '(default)'}`.trim(), percentage: control },
     ...parts,
   ];
+}
+
+/**
+ * What users actually get: the variation's value when one gets 100% of the traffic (e.g. after
+ * rolling out an experiment winner), otherwise the flag's own value.
+ */
+export function servedValue(
+  feature: Pick<Feature, 'multivariate_options'>,
+  state: Pick<FeatureState, 'feature_state_value' | 'multivariate_feature_state_values'> | undefined,
+): { value: FlagValue; viaVariant: boolean } {
+  const full = state?.multivariate_feature_state_values?.find((v) => v.percentage_allocation >= 100);
+  const option = full ? feature.multivariate_options?.find((o) => o.id === full.multivariate_feature_option) : undefined;
+  if (option) return { value: optionValue(option), viaVariant: true };
+  return { value: state?.feature_state_value ?? null, viaVariant: false };
 }
 
 export function formatSplit(parts: SplitPart[]): string {

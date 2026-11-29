@@ -108,6 +108,11 @@ export class FlagsmithClient {
     return this.getAll<Experiment>(`/environments/${encodeURIComponent(environmentKey)}/experiments/`);
   }
 
+  /** One experiment with its rollout (the list endpoint leaves the rollout out). */
+  getExperiment(environmentKey: string, experimentId: number): Promise<Experiment> {
+    return this.request<Experiment>(`/environments/${encodeURIComponent(environmentKey)}/experiments/${experimentId}/`);
+  }
+
   /** Latest computed results (raw: the shape is still a beta API, so callers parse defensively). */
   getExperimentResults(environmentKey: string, experimentId: number): Promise<unknown> {
     return this.request<unknown>(

@@ -5,7 +5,7 @@ import * as vscode from 'vscode';
 import type { Feature } from '../api/types';
 import { getSettings } from '../config';
 import { checkEvent } from '../detect/events';
-import { formatSplit, formatValue, multivariateSplit } from '../format';
+import { formatSplit, formatValue, multivariateSplit, servedValue } from '../format';
 import { suggest } from '../fuzzy';
 import type { Session } from '../session';
 import { escapeMd } from '../views/flagsTree';
@@ -113,7 +113,8 @@ function knownFlag(md: vscode.MarkdownString, session: Session, feature: Feature
     md.appendMarkdown('| Environment | State | Value | |\n|---|---|---|---|\n');
     for (const { environment, state } of rows) {
       const stateCell = !state ? '—' : state.enabled ? '$(pass-filled) **on**' : '$(circle-large-outline) off';
-      const value = formatValue(state?.feature_state_value, 48);
+      const served = servedValue(feature, state);
+      const value = formatValue(served.value, 48) + (served.viaVariant ? ' (100% variant)' : '');
       const valueCell = value ? `\`${tableSafe(value)}\`` : '';
       const toggle = state && !readOnly
         ? `[${state.enabled ? 'Turn off' : 'Turn on'}](${commandLink('flaglens.toggleFlag', [feature.name, environment.id])})`
@@ -126,8 +127,14 @@ function knownFlag(md: vscode.MarkdownString, session: Session, feature: Feature
   if (isMultivariate) {
     md.appendMarkdown('**A/B split**\n\n');
     for (const { environment, state } of rows) {
-      const split = multivariateSplit(feature, state);
-      if (split) md.appendMarkdown(`- ${escapeMd(environment.name)}: ${tableSafe(formatSplit(split))}\n`);
+      // While an experiment runs, it serves its own split, not the environment's.
+      const running = cache
+        .experimentsForFeature(feature.id)
+        .find((f) => f.environment.id === environment.id && f.experiment.status === 'running')?.experiment.experiment_rollout;
+      const split = multivariateSplit(feature, state, running ?? undefined);
+      if (split) {
+        md.appendMarkdown(`- ${escapeMd(environment.name)}: ${tableSafe(formatSplit(split))}${running ? ' _(experiment)_' : ''}\n`);
+      }
     }
     md.appendMarkdown('\n');
   }

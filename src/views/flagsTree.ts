@@ -3,7 +3,7 @@
 import * as vscode from 'vscode';
 import type { Environment, Experiment, Feature, FeatureState, Project } from '../api/types';
 import { getSettings } from '../config';
-import { formatValue } from '../format';
+import { formatValue, servedValue } from '../format';
 import type { WorkspaceReferences } from '../features/workspaceRefs';
 import { allExperiments } from '../features/experimentPanel';
 import { flagStaleReason, workspaceHealth } from '../features/lifecycle';
@@ -191,7 +191,8 @@ export class FlagsTreeProvider implements vscode.TreeDataProvider<FlagNode>, vsc
           new vscode.ThemeColor(on ? 'testing.iconPassed' : 'disabledForeground'),
         )
       : new vscode.ThemeIcon('question');
-    const value = formatValue(state?.feature_state_value);
+    const served = servedValue(feature, state);
+    const value = formatValue(served.value) + (served.viaVariant ? ' (100%)' : '');
     const unused = this.healthSnapshot?.unused.includes(feature.name);
     const stale = !unused && this.healthSnapshot?.stale?.includes(feature.name);
     const running = this.session.cache

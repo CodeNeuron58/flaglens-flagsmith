@@ -91,6 +91,15 @@ export interface Experiment {
   ended_at?: string | null;
   rollout_decision?: string | null;
   rollout_variant?: number | null;
+  /** Only in the detail response: the split the experiment serves (separate from the environment's). */
+  experiment_rollout?: ExperimentRollout | null;
+}
+
+export interface ExperimentRollout {
+  enabled?: boolean;
+  rollout_percentage?: number;
+  feature_state_value?: { type?: string; value?: string };
+  multivariate_feature_state_values?: { multivariate_feature_option: number; percentage_allocation: number }[];
 }
 
 export interface CreateExperimentInput {

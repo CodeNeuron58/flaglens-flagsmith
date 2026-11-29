@@ -119,7 +119,17 @@ export class FlagCache {
           // so a failure here never fails the refresh.
           try {
             metrics.set(env.id, await client.listMetrics(env.api_key));
-            experiments.set(env.id, await client.listExperiments(env.api_key));
+            const list = await client.listExperiments(env.api_key);
+            // Running experiments need their rollout (split and control value), which only
+            // the detail endpoint returns. Fall back to the list entry if that fails.
+            experiments.set(
+              env.id,
+              await Promise.all(
+                list.map((e) =>
+                  e.status === 'running' ? client.getExperiment(env.api_key, e.id).catch(() => e) : Promise.resolve(e),
+                ),
+              ),
+            );
           } catch {
             // leave this environment without metrics / experiments
           }

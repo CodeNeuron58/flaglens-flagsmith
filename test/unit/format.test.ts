@@ -3,6 +3,7 @@ import {
   formatSplit,
   formatValue,
   multivariateSplit,
+  servedValue,
   shortEnvName,
   stateSummary,
   stateWord,
@@ -86,5 +87,45 @@ describe('multivariateSplit', () => {
       ],
     })!;
     expect(parts.map((p) => p.percentage)).toEqual([0, 50, 50]);
+  });
+});
+
+describe('experiment-aware splits and served values', () => {
+  const feature = {
+    multivariate_options: [
+      { id: 1, type: 'unicode', string_value: 'green', default_percentage_allocation: 0 },
+      { id: 2, type: 'unicode', string_value: 'orange', default_percentage_allocation: 0 },
+    ],
+  };
+  const envState = {
+    feature_state_value: 'blue',
+    multivariate_feature_state_values: [
+      { multivariate_feature_option: 1, percentage_allocation: 0 },
+      { multivariate_feature_option: 2, percentage_allocation: 0 },
+    ],
+  };
+
+  it("shows a running experiment's own split instead of the environment's", () => {
+    const rollout = {
+      feature_state_value: { value: 'blue' },
+      multivariate_feature_state_values: [
+        { multivariate_feature_option: 1, percentage_allocation: 33 },
+        { multivariate_feature_option: 2, percentage_allocation: 33 },
+      ],
+    };
+    expect(formatSplit(multivariateSplit(feature, envState)!)).toBe('control "blue" 100% · "green" 0% · "orange" 0%');
+    expect(formatSplit(multivariateSplit(feature, envState, rollout)!)).toBe('control "blue" 34% · "green" 33% · "orange" 33%');
+  });
+
+  it('serves the variation that gets 100% of the traffic', () => {
+    const rolledOut = {
+      feature_state_value: 'blue',
+      multivariate_feature_state_values: [
+        { multivariate_feature_option: 1, percentage_allocation: 100 },
+        { multivariate_feature_option: 2, percentage_allocation: 0 },
+      ],
+    };
+    expect(servedValue(feature, rolledOut)).toEqual({ value: 'green', viaVariant: true });
+    expect(servedValue(feature, envState)).toEqual({ value: 'blue', viaVariant: false });
   });
 });
