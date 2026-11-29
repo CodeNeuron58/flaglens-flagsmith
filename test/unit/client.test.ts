@@ -188,18 +188,33 @@ describe('FlagsmithClient', () => {
     });
   });
 
-  it('creates multivariate flags with keyed options', async () => {
-    const { api, calls } = client({ 'POST /projects/2/features/': json({ id: 9, name: 'ab' }, 201) });
-    await api.createFeature(2, {
+  it('creates multivariate flags, then sets variant keys through mv-options', async () => {
+    const { api, calls } = client({
+      'POST /projects/2/features/': () =>
+        json(
+          { id: 9, name: 'ab', multivariate_options: [{ id: 4, string_value: 'green', key: null, default_percentage_allocation: 0 }] },
+          201,
+        ),
+      'PATCH /projects/2/features/9/mv-options/4/': { id: 4, string_value: 'green', key: 'green' },
+    });
+    const feature = await api.createFeature(2, {
       name: 'ab',
       initial_value: 'control',
       multivariate_options: [{ type: 'unicode', string_value: 'green', key: 'green', default_percentage_allocation: 0 }],
     });
-    expect(calls[0].body).toMatchObject({
-      name: 'ab',
-      initial_value: 'control',
-      multivariate_options: [{ string_value: 'green', key: 'green', default_percentage_allocation: 0 }],
+    // The create body must not send key (read-only there)...
+    expect(calls[0].body).toMatchObject({ name: 'ab', multivariate_options: [{ string_value: 'green' }] });
+    expect((calls[0].body as { multivariate_options: object[] }).multivariate_options[0]).not.toHaveProperty('key');
+    // ...the PATCH sets it, with the full option body the server validates.
+    expect(calls[1].method).toBe('PATCH');
+    expect(calls[1].body).toEqual({
+      feature: 9,
+      type: 'unicode',
+      string_value: 'green',
+      default_percentage_allocation: 0,
+      key: 'green',
     });
+    expect(feature.multivariate_options?.[0].key).toBe('green');
   });
 
   it('archives a flag with PATCH is_archived', async () => {

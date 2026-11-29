@@ -177,12 +177,23 @@ async function ensureFlags(project) {
       body.multivariate_options = flag.multivariate.map((o) => ({
         type: 'unicode',
         string_value: o.value,
-        key: o.value, // experiments report exposures by variant key
         default_percentage_allocation: o.percentage,
       }));
     }
     try {
-      features.push((await call('POST', `/projects/${project.id}/features/`, body)).data);
+      const created = (await call('POST', `/projects/${project.id}/features/`, body)).data;
+      // Experiments report exposures by variant key, which is only writable via mv-options
+      // (and the server validates the full option there).
+      for (const option of created.multivariate_options ?? []) {
+        await call('PATCH', `/projects/${project.id}/features/${created.id}/mv-options/${option.id}/`, {
+          feature: created.id,
+          type: 'unicode',
+          string_value: option.string_value,
+          default_percentage_allocation: option.default_percentage_allocation,
+          key: option.string_value,
+        });
+      }
+      features.push(created);
     } catch (err) {
       if (!flag.multivariate) throw err;
       console.warn(`  Multivariate create failed (${err.message}); creating "${flag.name}" as a standard flag.`);
@@ -218,6 +229,68 @@ async function createOrgApiKey(org) {
   return data.key;
 }
 
+/**
+ * Toggle Wars round setup in Development: the "Flagsmith database" warehouse (events stored in
+ * this Postgres), a "Purchases" metric on the "purchase" event, and a running experiment on
+ * checkout_button_color. Skipped with a note if the server doesn't have Experimentation on.
+ */
+async function ensureExperiment(environment, features) {
+  const env = encodeURIComponent(environment.api_key);
+  const flag = features.find((f) => f.name === 'checkout_button_color');
+  if (!flag) return;
+  try {
+    const { status } = await call('POST', `/environments/${env}/warehouse-connections/`, { warehouse_type: 'postgres', config: { source: 'flagsmith_database' } }, { okStatuses: [409] });
+    console.log(status === 409 ? 'Warehouse already connected.' : 'Connected the "Flagsmith database" warehouse.');
+  } catch (err) {
+    console.warn(`Skipping the experiment setup: Experimentation isn't available (${err.message}).`);
+    return;
+  }
+
+  const metrics = await list(`/environments/${env}/experiment-metrics/`);
+  let metric = metrics.find((m) => m.definition?.event === 'purchase');
+  if (!metric) {
+    console.log('Creating metric "Purchases"…');
+    metric = (
+      await call('POST', `/environments/${env}/experiment-metrics/`, {
+        name: 'Purchases',
+        description: 'Visitors who bought something.',
+        aggregation: 'occurrence',
+        direction: 'up',
+        definition: { version: 1, event: 'purchase' },
+      })
+    ).data;
+  }
+
+  const experiments = await list(`/environments/${env}/experiments/`);
+  const existing = experiments.find((e) => (e.feature?.id ?? e.feature) === flag.id && e.status !== 'completed');
+  if (existing) {
+    console.log(`Experiment "${existing.name}" is already ${existing.status}.`);
+    return;
+  }
+  const full = (await call('GET', `/projects/${flag.project}/features/${flag.id}/`)).data;
+  const options = full.multivariate_options ?? [];
+  if (!options.length) return;
+  console.log('Starting experiment "Checkout button colour"…');
+  const experiment = (
+    await call('POST', `/environments/${env}/experiments/`, {
+      feature: flag.id,
+      name: 'Checkout button colour',
+      hypothesis: 'A green or orange button sells more hoodies than the blue one.',
+      metrics: [{ metric: metric.id, expected_direction: 'increase' }],
+      experiment_rollout: {
+        enabled: true,
+        rollout_percentage: 100,
+        feature_state_value: { type: 'string', value: 'blue' },
+        multivariate_feature_state_values: options.map((o) => ({
+          multivariate_feature_option: o.id,
+          percentage_allocation: Math.floor(100 / (options.length + 1)),
+        })),
+      },
+    })
+  ).data;
+  await call('POST', `/environments/${env}/experiments/${experiment.id}/start/`);
+}
+
 async function main() {
   await waitForServer();
   await login();
@@ -228,6 +301,7 @@ async function main() {
   await applyStates(features, environments);
   const orgKey = await createOrgApiKey(org);
   const dev = environments[0];
+  await ensureExperiment(dev, features);
 
   const envFile = join(here, '.flaglens-demo.env');
   writeFileSync(

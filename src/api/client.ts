@@ -12,6 +12,7 @@ import type {
   Feature,
   FeatureState,
   FlagValue,
+  MultivariateOption,
   Paginated,
   Project,
 } from './types';
@@ -151,17 +152,41 @@ export class FlagsmithClient {
     });
   }
 
-  createFeature(projectId: number, input: CreateFeatureInput): Promise<Feature> {
-    return this.request<Feature>(`/projects/${projectId}/features/`, {
+  async createFeature(projectId: number, input: CreateFeatureInput): Promise<Feature> {
+    const options = input.multivariate_options;
+    const feature = await this.request<Feature>(`/projects/${projectId}/features/`, {
       method: 'POST',
       body: JSON.stringify({
         name: input.name,
         description: input.description ?? '',
         default_enabled: input.default_enabled ?? false,
         initial_value: input.initial_value ?? null,
-        ...(input.multivariate_options ? { multivariate_options: input.multivariate_options } : {}),
+        // `key` is read-only here; it's set below through the mv-options endpoint.
+        ...(options ? { multivariate_options: options.map(({ key: _key, ...rest }) => rest) } : {}),
       }),
     });
+    if (!options?.some((o) => o.key)) return feature;
+    const created = feature.multivariate_options ?? [];
+    for (const option of options) {
+      const match = created.find((c) => c.string_value === option.string_value && !c.key);
+      if (!match || !option.key) continue;
+      const updated = await this.request<MultivariateOption>(
+        `/projects/${projectId}/features/${feature.id}/mv-options/${match.id}/`,
+        {
+          method: 'PATCH',
+          // The server validates the whole option even on PATCH.
+          body: JSON.stringify({
+            feature: feature.id,
+            type: option.type,
+            string_value: option.string_value,
+            default_percentage_allocation: option.default_percentage_allocation,
+            key: option.key,
+          }),
+        },
+      );
+      match.key = updated.key ?? option.key;
+    }
+    return feature;
   }
 
   /**
