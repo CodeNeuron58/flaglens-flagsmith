@@ -255,6 +255,67 @@
         }
       ]
     },
+    "walkthroughs": [
+      {
+        "id": "flaglens.getStarted",
+        "title": "Get started with FlagLens",
+        "description": "Connect to your Flagsmith server and catch flag bugs before they ship.",
+        "steps": [
+          {
+            "id": "connect",
+            "title": "Connect to Flagsmith",
+            "description": "Enter your server URL and an Organisation API key. Self-hosted or Flagsmith Cloud.\n[Connect to Flagsmith](command:flaglens.connect)",
+            "media": {
+              "markdown": "media/walkthrough/connect.md"
+            },
+            "completionEvents": [
+              "onContext:flaglens.connected"
+            ]
+          },
+          {
+            "id": "explore",
+            "title": "See every flag",
+            "description": "Browse projects, environments and flags in the FlagLens view.\n[Open FlagLens](command:workbench.view.extension.flaglens)",
+            "media": {
+              "markdown": "media/walkthrough/explore.md"
+            },
+            "completionEvents": [
+              "onView:flaglens.flags"
+            ]
+          },
+          {
+            "id": "hover",
+            "title": "Hover a flag, catch a typo",
+            "description": "Hover a flag key to see it in every environment. Mistyped keys get a warning and a one-click fix.",
+            "media": {
+              "markdown": "media/walkthrough/hover.md"
+            }
+          },
+          {
+            "id": "wrap",
+            "title": "Wrap code in a new flag",
+            "description": "Select code and press Ctrl+Alt+F to create a flag and wrap the code in it.\n[Wrap Selection in Flag](command:flaglens.wrapSelection)",
+            "media": {
+              "markdown": "media/walkthrough/wrap.md"
+            },
+            "completionEvents": [
+              "onCommand:flaglens.wrapSelection"
+            ]
+          },
+          {
+            "id": "toggle",
+            "title": "Turn flags on and off",
+            "description": "Toggle from the sidebar, hover or CodeLens, with a confirmation and a second one for production.",
+            "media": {
+              "markdown": "media/walkthrough/toggle.md"
+            },
+            "completionEvents": [
+              "onCommand:flaglens.toggleFlag"
+            ]
+          }
+        ]
+      }
+    ],
     "configuration": {
       "title": "FlagLens",
       "properties": {

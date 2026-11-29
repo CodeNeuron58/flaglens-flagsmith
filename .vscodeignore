@@ -2,6 +2,7 @@
 !dist/extension.js
 !media/icon.png
 !media/flag.svg
+!media/walkthrough/**
 !package.json
 !README.md
 !CHANGELOG.md
