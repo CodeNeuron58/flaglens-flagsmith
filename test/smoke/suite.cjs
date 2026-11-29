@@ -20,6 +20,7 @@ const EXPECTED_COMMANDS = [
   'flaglens.findReferences',
   'flaglens.cleanUpFlag',
   'flaglens.showFlagHealth',
+  'flaglens.wrapAsExperiment',
 ];
 
 async function run() {

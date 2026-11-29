@@ -26,6 +26,7 @@ export interface Environment {
 
 export interface MultivariateOption {
   id: number;
+  key?: string | null;
   type?: string;
   string_value?: string | null;
   integer_value?: number | null;
@@ -64,9 +65,18 @@ export interface FeatureState {
   multivariate_feature_state_values?: MultivariateStateValue[];
 }
 
+export interface CreateMultivariateOption {
+  type: 'unicode';
+  string_value: string;
+  /** Stable variant key; experiments report exposures by it. */
+  key?: string;
+  default_percentage_allocation: number;
+}
+
 export interface CreateFeatureInput {
   name: string;
   description?: string;
   default_enabled?: boolean;
   initial_value?: string;
+  multivariate_options?: CreateMultivariateOption[];
 }

@@ -1,7 +1,7 @@
 // "Create flag" — used by the sidebar, the quick fix and wrap-in-flag.
 
 import * as vscode from 'vscode';
-import type { Feature } from '../api/types';
+import type { CreateFeatureInput, Feature } from '../api/types';
 import type { Session } from '../session';
 import { errorMessage } from '../session';
 
@@ -34,7 +34,7 @@ export async function promptFlagName(session: Session, initial = '', title = 'Fl
 export async function createFlag(
   session: Session,
   name?: string,
-  options: { quiet?: boolean } = {},
+  options: { quiet?: boolean; extra?: Omit<CreateFeatureInput, 'name'> } = {},
 ): Promise<Feature | undefined> {
   const { cache } = session;
   const client = cache.currentClient;
@@ -69,7 +69,7 @@ export async function createFlag(
   try {
     feature = await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Notification, title: `Creating flag "${flagName}"…` },
-      () => client.createFeature(project.id, { name: flagName, default_enabled: false }),
+      () => client.createFeature(project.id, { default_enabled: false, ...options.extra, name: flagName }),
     );
   } catch (err) {
     session.log.appendLine(`Create flag "${flagName}" failed: ${errorMessage(err)}`);

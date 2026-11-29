@@ -105,7 +105,7 @@ async function pickTemplate(
 }
 
 /** Expands a selection to whole lines; an empty selection means the current line. */
-function fullLines(doc: vscode.TextDocument, selection: vscode.Selection): vscode.Range {
+export function fullLines(doc: vscode.TextDocument, selection: vscode.Selection): vscode.Range {
   let endLine = selection.end.line;
   // A selection ending at column 0 of the next line doesn't include that line.
   if (!selection.isEmpty && selection.end.character === 0 && endLine > selection.start.line) endLine--;

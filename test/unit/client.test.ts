@@ -188,6 +188,20 @@ describe('FlagsmithClient', () => {
     });
   });
 
+  it('creates multivariate flags with keyed options', async () => {
+    const { api, calls } = client({ 'POST /projects/2/features/': json({ id: 9, name: 'ab' }, 201) });
+    await api.createFeature(2, {
+      name: 'ab',
+      initial_value: 'control',
+      multivariate_options: [{ type: 'unicode', string_value: 'green', key: 'green', default_percentage_allocation: 0 }],
+    });
+    expect(calls[0].body).toMatchObject({
+      name: 'ab',
+      initial_value: 'control',
+      multivariate_options: [{ string_value: 'green', key: 'green', default_percentage_allocation: 0 }],
+    });
+  });
+
   it('archives a flag with PATCH is_archived', async () => {
     const { api, calls } = client({ 'PATCH /projects/2/features/7/': { id: 7, name: 'x', is_archived: true } });
     await api.archiveFeature(2, 7);

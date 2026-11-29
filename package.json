@@ -165,6 +165,12 @@
         "title": "Show Flag Health",
         "category": "FlagLens",
         "icon": "$(pulse)"
+      },
+      {
+        "command": "flaglens.wrapAsExperiment",
+        "title": "Wrap as A/B Test…",
+        "category": "FlagLens",
+        "icon": "$(beaker)"
       }
     ],
     "keybindings": [
@@ -173,6 +179,12 @@
         "key": "ctrl+alt+f",
         "mac": "cmd+alt+f",
         "when": "editorTextFocus && editorHasSelection && !editorReadonly"
+      },
+      {
+        "command": "flaglens.wrapAsExperiment",
+        "key": "ctrl+alt+shift+f",
+        "mac": "cmd+alt+shift+f",
+        "when": "editorTextFocus && editorHasSelection && !editorReadonly && !config.flaglens.readOnly"
       }
     ],
     "menus": {
@@ -218,6 +230,11 @@
           "command": "flaglens.wrapSelection",
           "when": "editorHasSelection && !editorReadonly && resourceLangId =~ /^(javascript|typescript|javascriptreact|typescriptreact|python)$/ && !config.flaglens.readOnly",
           "group": "1_modification@9"
+        },
+        {
+          "command": "flaglens.wrapAsExperiment",
+          "when": "editorHasSelection && !editorReadonly && resourceLangId =~ /^(javascript|typescript|javascriptreact|typescriptreact|python)$/ && !config.flaglens.readOnly",
+          "group": "1_modification@10"
         }
       ],
       "view/item/context": [
@@ -289,6 +306,10 @@
         {
           "command": "flaglens.showFlagHealth",
           "when": "flaglens.connected"
+        },
+        {
+          "command": "flaglens.wrapAsExperiment",
+          "when": "!config.flaglens.readOnly"
         }
       ]
     },

@@ -103,6 +103,7 @@ export class FlagsmithClient {
         description: input.description ?? '',
         default_enabled: input.default_enabled ?? false,
         initial_value: input.initial_value ?? null,
+        ...(input.multivariate_options ? { multivariate_options: input.multivariate_options } : {}),
       }),
     });
   }
