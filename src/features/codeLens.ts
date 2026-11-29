@@ -2,6 +2,7 @@
 
 import * as vscode from 'vscode';
 import { getSettings } from '../config';
+import { flagStaleReason } from './lifecycle';
 import { stateSummary } from '../format';
 import type { Session } from '../session';
 import type { FlagIndex } from './flagIndex';
@@ -71,8 +72,49 @@ export class FlagCodeLensProvider implements vscode.CodeLensProvider, vscode.Dis
           arguments: [feature.name],
         }),
       );
+      const reason = flagStaleReason(this.session, feature);
+      if (reason) {
+        lenses.push(
+          new vscode.CodeLens(lensRange, {
+            title: '$(trash) clean up',
+            tooltip: `Ready to clean up: ${reason}. Removes the check and keeps one side (with a preview).`,
+            command: 'flaglens.cleanUpFlag',
+            arguments: [feature.name],
+          }),
+        );
+      }
     }
+    lenses.push(...this.eventLenses(doc));
     return lenses;
+  }
+
+  /** Above trackEvent('…'): which metric counts the event, or a way to create one. */
+  private eventLenses(doc: vscode.TextDocument): vscode.CodeLens[] {
+    const { cache } = this.session;
+    if (!cache.hasMetrics || !getSettings().eventDiagnosticsEnabled) return [];
+    const out: vscode.CodeLens[] = [];
+    const seen = new Set<string>();
+    for (const ref of this.index.events(doc)) {
+      const line = ref.range.start.line;
+      if (seen.has(`${line}:${ref.key}`)) continue;
+      seen.add(`${line}:${ref.key}`);
+      const range = new vscode.Range(line, 0, line, 0);
+      const metrics = cache.metricsForEvent(ref.key);
+      if (metrics.length) {
+        const names = [...new Set(metrics.map((m) => m.metric.name))].join(', ');
+        const envs = [...new Set(metrics.map((m) => m.environment.name))].join(', ');
+        out.push(new vscode.CodeLens(range, { title: `$(graph) counted by ${names} (${envs})`, command: '' }));
+      } else if (!getSettings().readOnly) {
+        out.push(
+          new vscode.CodeLens(range, {
+            title: `$(graph) ${ref.key}: no metric counts this event (create)`,
+            command: 'flaglens.createMetric',
+            arguments: [ref.key],
+          }),
+        );
+      }
+    }
+    return out;
   }
 
   dispose(): void {

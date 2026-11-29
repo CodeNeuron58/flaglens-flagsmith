@@ -195,6 +195,18 @@
         "title": "Roll Out Experiment Winner…",
         "category": "FlagLens",
         "icon": "$(rocket)"
+      },
+      {
+        "command": "flaglens.showExperiments",
+        "title": "Show Experiments",
+        "category": "FlagLens",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "flaglens.openExperiment",
+        "title": "Open Experiment Panel",
+        "category": "FlagLens",
+        "icon": "$(graph)"
       }
     ],
     "keybindings": [
@@ -245,6 +257,11 @@
         },
         {
           "command": "flaglens.showFlagHealth",
+          "when": "view == flaglens.flags && flaglens.connected",
+          "group": "more@0"
+        },
+        {
+          "command": "flaglens.showExperiments",
           "when": "view == flaglens.flags && flaglens.connected",
           "group": "more@0"
         }
@@ -354,6 +371,14 @@
         },
         {
           "command": "flaglens.rollOutWinner",
+          "when": "false"
+        },
+        {
+          "command": "flaglens.showExperiments",
+          "when": "flaglens.connected"
+        },
+        {
+          "command": "flaglens.openExperiment",
           "when": "false"
         }
       ]
@@ -531,6 +556,13 @@
           "default": true,
           "markdownDescription": "Check `trackEvent('…')` names against your Flagsmith experiment metrics. Metric events are case-sensitive, so `trackEvent('Purchase')` never counts for a metric on `purchase`. Only active when the project has metrics.",
           "order": 11
+        },
+        "flaglens.staleAfterDays": {
+          "type": "number",
+          "default": 30,
+          "minimum": 0,
+          "markdownDescription": "A flag that is on everywhere (or off everywhere) and unchanged for this many days, or whose experiment has ended, is marked **stale** (ready to clean up) in the sidebar, Flag health and CodeLens. `0` turns it off.",
+          "order": 12
         }
       }
     }

@@ -5,7 +5,7 @@ import * as vscode from 'vscode';
 import type { Feature } from '../api/types';
 import { getSettings } from '../config';
 import { cleanUpAt, cleanupLanguageFor, type KeepSide } from '../lifecycle/cleanup';
-import { computeHealth, type FlagHealth } from '../lifecycle/health';
+import { computeHealth, staleReason, type FlagHealth } from '../lifecycle/health';
 import { errorMessage, type Session } from '../session';
 import type { FlagNode } from '../views/flagsTree';
 import type { FlagIndex } from './flagIndex';
@@ -77,6 +77,23 @@ export class FlagReferenceProvider implements vscode.ReferenceProvider {
 
 // ---- health ------------------------------------------------------------------
 
+/** Why a flag looks ready to clean up (experiment ended, or unchanged on/off everywhere), if it does. */
+export function flagStaleReason(session: Session, feature: Feature): string | undefined {
+  const { cache } = session;
+  const rows = cache.statesForFeature(feature.id);
+  const dates = rows.map((r) => r.state?.updated_at).filter((d): d is string => Boolean(d)).sort();
+  return staleReason(
+    {
+      enabled: rows.map((r) => r.state?.enabled),
+      lastChanged: dates[dates.length - 1],
+      created: feature.created_date,
+      experimentEnded: cache.experimentsForFeature(feature.id).some(({ experiment }) => experiment.status === 'completed'),
+    },
+    new Date(),
+    getSettings().staleAfterDays,
+  );
+}
+
 export function workspaceHealth(session: Session, refs: WorkspaceReferences): FlagHealth | undefined {
   if (!refs.ready || !session.cache.hasData || !session.cache.project) return undefined;
   const flags = session.cache.featureNames();
@@ -84,6 +101,11 @@ export function workspaceHealth(session: Session, refs: WorkspaceReferences): Fl
   // "Unused" ignores the Flagsmith-mention rule: any reference at all means it's used.
   const anywhere = refs.allKeys();
   health.unused = health.unused.filter((name) => !anywhere.has(name));
+  // Stale only matters for flags code still uses; unused ones are already listed.
+  health.stale = session.cache.features
+    .filter((f) => anywhere.has(f.name) && flagStaleReason(session, f))
+    .map((f) => f.name)
+    .sort();
   return health;
 }
 
@@ -102,6 +124,17 @@ export async function showFlagHealth(session: Session, refs: WorkspaceReferences
         label: `$(warning) ${key}`,
         description: `${where.length} reference${where.length === 1 ? '' : 's'} · always off until it exists`,
         action: () => vscode.window.showTextDocument(where[0].uri, { selection: where[0].range }),
+      });
+    }
+  }
+  if (health.stale?.length) {
+    items.push({ label: 'Ready to clean up', kind: vscode.QuickPickItemKind.Separator });
+    for (const name of health.stale) {
+      const feature = session.cache.getFeature(name);
+      items.push({
+        label: `$(trash) ${name}`,
+        description: feature ? flagStaleReason(session, feature) : undefined,
+        action: () => vscode.commands.executeCommand('flaglens.cleanUpFlag', name),
       });
     }
   }

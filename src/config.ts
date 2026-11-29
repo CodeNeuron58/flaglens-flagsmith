@@ -21,6 +21,8 @@ export interface FlagLensSettings {
   readOnly: boolean;
   /** Check trackEvent names against experiment metrics. */
   eventDiagnosticsEnabled: boolean;
+  /** Days unchanged (on or off everywhere) before a flag counts as stale; 0 turns it off. */
+  staleAfterDays: number;
 }
 
 export const DEFAULT_LANGUAGES = [
@@ -49,6 +51,7 @@ export function getSettings(): FlagLensSettings {
     codeLensEnabled: c.get<boolean>('codeLens.enabled', true),
     readOnly: c.get<boolean>('readOnly', false),
     eventDiagnosticsEnabled: c.get<boolean>('events.diagnostics', true),
+    staleAfterDays: Math.max(0, c.get<number>('staleAfterDays', 30)),
   };
 }
 
