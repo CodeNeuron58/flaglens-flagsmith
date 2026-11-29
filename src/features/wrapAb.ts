@@ -35,6 +35,8 @@ export async function wrapAsExperiment(session: Session, context: vscode.Extensi
     .map((s) => fullLines(doc, s))
     .sort((a, b) => a.start.compareTo(b.start));
   const [rangeA, rangeB] = ranges;
+  // The dialogs below take a while; the edit only applies if the file is unchanged by then.
+  const versionAtStart = doc.version;
   if (rangeB && rangeA.intersection(rangeB)) {
     vscode.window.showWarningMessage('FlagLens: the two selections overlap. Select two separate blocks.');
     return;
@@ -71,6 +73,10 @@ export async function wrapAsExperiment(session: Session, context: vscode.Extensi
 
   const template = await pickTemplate(templates, doc.languageId, context);
   if (!template) return;
+  if (doc.version !== versionAtStart) {
+    vscode.window.showWarningMessage('FlagLens: the file changed while you were answering, so nothing was created. Select the code again.');
+    return;
+  }
 
   // Create the flag first, so a failure leaves the code untouched. 0% to the variant means
   // nothing changes for users until an experiment splits the traffic (round 03).
@@ -86,6 +92,12 @@ export async function wrapAsExperiment(session: Session, context: vscode.Extensi
   });
   if (!feature) return;
 
+  if (doc.version !== versionAtStart || doc.isClosed) {
+    vscode.window.showWarningMessage(
+      `FlagLens: created "${flagName}" in Flagsmith, but the file changed meanwhile, so the code wasn't wrapped. Select it and run Wrap as A/B Test with a new name, or archive "${flagName}".`,
+    );
+    return;
+  }
   const indentUnit = editor.options.insertSpaces ? ' '.repeat(Number(editor.options.tabSize) || 2) : '\t';
   const eol = doc.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
   const replacement = wrapAb(
