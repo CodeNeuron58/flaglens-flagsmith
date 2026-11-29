@@ -49,10 +49,7 @@ const FLAGS = [
     name: 'checkout_button_color',
     description: 'A/B test of the checkout button colour.',
     initial_value: 'blue',
-    multivariate: [
-      { value: 'green', percentage: 25 },
-      { value: 'orange', percentage: 25 },
-    ],
+    multivariate: [{ value: 'green', percentage: 50 }],
     states: { Development: true, Staging: true, Production: true },
   },
 ];
@@ -275,7 +272,7 @@ async function ensureExperiment(environment, features) {
     await call('POST', `/environments/${env}/experiments/`, {
       feature: flag.id,
       name: 'Checkout button colour',
-      hypothesis: 'A green or orange button sells more hoodies than the blue one.',
+      hypothesis: 'A green checkout button sells more hoodies than the blue one.',
       metrics: [{ metric: metric.id, expected_direction: 'increase' }],
       experiment_rollout: {
         enabled: true,

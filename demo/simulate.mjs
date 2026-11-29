@@ -33,7 +33,7 @@ if (!environmentKey) {
 
 const visitors = Number(process.argv[2] || 400);
 // Conversion rate per colour: green clearly beats the blue control.
-const RATE = { blue: 0.1, green: 0.2, orange: 0.11 };
+const RATE = { blue: 0.1, green: 0.2 };
 
 const flagsmith = new Flagsmith({
   environmentKey,

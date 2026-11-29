@@ -106,7 +106,7 @@ async function checks(session, tree) {
   // Markdown escapes brackets as \( \), so allow either.
   assert.match(color, /control \\?\(blue\\?\)/, 'control row shows its value');
   assert.ok(
-    color.includes('Development: control "blue" 34% · "green" 33% · "orange" 33% _(experiment)_'),
+    color.includes('Development: control "blue" 50% · "green" 50% _(experiment)_'),
     `hover shows the experiment's split:\n${color}`,
   );
   assert.match(color, /Open panel/);

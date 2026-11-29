@@ -28,8 +28,11 @@ async function renderShop(visitorId, bought) {
   const darkMode = flags.isFeatureEnabled('dark_mode');
   const freeShipping = flags.isFeatureEnabled('free_shipping');
 
-  // The A/B test: each visitor gets one colour, and the call records the exposure.
-  const buttonColor = (await flagsmith.getExperimentFlag('checkout_button_color', visitorId)).value || 'blue';
+  // The A/B test: each visitor gets blue or green, and the call records the exposure.
+  let buttonColor = 'blue';
+  if ((await flagsmith.getExperimentFlag('checkout_button_color', visitorId)).value === 'green') {
+    buttonColor = 'green';
+  }
 
   return page({ showNewCheckout, banner, darkMode, freeShipping, buttonColor, bought });
 }

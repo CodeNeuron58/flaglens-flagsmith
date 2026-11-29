@@ -29,8 +29,9 @@ def recommendations(user_id: str) -> list[str]:
 
 def checkout_button(user_id: str) -> str:
     """The A/B test from the Node shop, in Python (needs flagsmith 6.3+ with events on)."""
-    flag = flagsmith.get_experiment_flag("checkout_button_color", identifier=user_id)
-    return flag.value or "blue"
+    if flagsmith.get_experiment_flag("checkout_button_color", identifier=user_id).value == "green":
+        return "green"
+    return "blue"
 
 
 def record_purchase(user_id: str) -> None:
