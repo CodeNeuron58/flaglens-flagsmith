@@ -32,14 +32,14 @@ async function run() {
   const { session } = api;
   await session.useCredentials(process.env.FLAGLENS_LIVE_URL, process.env.FLAGLENS_LIVE_KEY);
   try {
-    await checks(session);
+    await checks(session, api.tree);
   } finally {
     await session.signOut(); // never leave the key in the test profile
   }
   console.log('FlagLens live test passed.');
 }
 
-async function checks(session) {
+async function checks(session, tree) {
   const cache = session.cache;
   assert.equal(cache.status, 'ready', 'cache loads from the live server');
   assert.equal(cache.project?.name, 'Demo Shop');
@@ -100,6 +100,26 @@ async function checks(session) {
   assert.match(color, /Chance to beat control/);
   assert.match(color, /green/);
   assert.match(color, /Refresh results/);
+  assert.match(color, /95% interval/, 'card shows the credible interval');
+  assert.match(color, /Open panel/);
+
+  // The experiment panel opens as a tab.
+  const dev = session.cache.environments.find((e) => e.name === 'Development');
+  const exp = session.cache.experimentsForFeature(session.cache.getFeature('checkout_button_color').id)[0].experiment;
+  await vscode.commands.executeCommand('flaglens.openExperiment', exp.id, dev.id);
+  await waitFor('the experiment panel', () =>
+    vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((tab) => tab.label === `Experiment: ${exp.name}`),
+  );
+
+  // Sidebar: an Experiments node, and the beaker on the flag in Development.
+  const roots = tree.getChildren();
+  const experimentsNode = roots.find((n) => n.kind === 'experiments');
+  assert.ok(experimentsNode, 'Experiments node in the sidebar');
+  assert.match(String(tree.getTreeItem(experimentsNode).description), /1 running/);
+  const devFlags = tree.getChildren({ kind: 'environment', environment: dev });
+  const colorItem = tree.getTreeItem(devFlags.find((n) => n.feature?.name === 'checkout_button_color'));
+  assert.equal(colorItem.iconPath.id, 'beaker', 'beaker icon on the flag with a running experiment');
+  assert.match(String(colorItem.description), /experiment/);
 
   // Hover on the event shows which metric counts it (and the case problem).
   const eventHover = hoverText(await vscode.commands.executeCommand('vscode.executeHoverProvider', doc.uri, at("'Purchase'")));
@@ -117,6 +137,7 @@ async function checks(session) {
   const lensTitles = lenses.map((l) => l.command?.title ?? '');
   assert.ok(lensTitles.some((t) => t.includes('dark_mode:')), `dark_mode lens (${lensTitles})`);
   assert.ok(lensTitles.some((t) => t.includes('new_chekout') && t.includes('not in Flagsmith')), 'typo lens');
+  assert.ok(lensTitles.some((t) => t.includes('Purchase: no metric counts this event')), `event lens (${lensTitles})`);
 }
 
 module.exports = { run };

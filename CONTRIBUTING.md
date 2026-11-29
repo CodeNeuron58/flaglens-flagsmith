@@ -39,6 +39,35 @@ configuration opens `demo/shop` directly. Code changes rebuild automatically
 
 CI runs all of these on every push and pull request.
 
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Editor["VS Code"]
+    code["Your code<br/>(flag keys, trackEvent)"]
+    index["FlagIndex<br/>scan per document"]
+    refs["WorkspaceReferences<br/>scan per workspace"]
+    ui["Hover · warnings · quick fixes<br/>CodeLens · sidebar · status bar<br/>experiment panel"]
+    cmds["Commands<br/>wrap · A/B wrap · toggle · metrics<br/>start / end experiment · clean up"]
+  end
+  cache["FlagCache<br/>flags, states, metrics,<br/>experiments in memory"]
+  client["FlagsmithClient<br/>the only module that<br/>calls Flagsmith"]
+  fs[("Self-hosted Flagsmith<br/>Admin API /api/v1")]
+
+  code --> index --> ui
+  code --> refs --> ui
+  cache --> ui
+  cmds --> client
+  cache -- "refresh every 60 s" --> client
+  client <--> fs
+  cmds -. "code edits (Refactor Preview)" .-> code
+```
+
+Editor features never wait on the network: they read `FlagCache`. Only `api/client.ts` makes
+HTTP calls, and every write goes through a command that asks first. Pure modules (`cache`,
+`api/`, `detect/`, `lifecycle/`, `fuzzy`, `format`) don't import `vscode`, so Vitest covers them
+directly; the rest is covered by the smoke test and the live suite.
+
 ## How the code is organised
 
 ```

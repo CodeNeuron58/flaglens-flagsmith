@@ -16,6 +16,7 @@ import { wrapAsExperiment } from './features/wrapAb';
 import { createMetric } from './features/metrics';
 import { startExperiment } from './features/experiments';
 import { ExperimentResults, refreshExperimentResults, rollOutWinner } from './features/experimentCard';
+import { ExperimentPanels } from './features/experimentPanel';
 import { Session } from './session';
 import { FlagsTreeProvider, type FlagNode } from './views/flagsTree';
 import { StatusBar } from './views/statusBar';
@@ -23,6 +24,7 @@ import { StatusBar } from './views/statusBar';
 /** Only returned when VS Code runs the extension under test. */
 export interface FlagLensTestApi {
   session: Session;
+  tree: FlagsTreeProvider;
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<FlagLensTestApi | undefined> {
@@ -31,6 +33,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<FlagLe
   const index = new FlagIndex(log);
   const refs = new WorkspaceReferences(index, log);
   const experimentResults = new ExperimentResults(session);
+  const experimentPanels = new ExperimentPanels(session, experimentResults);
   const tree = new FlagsTreeProvider(session, refs);
   const treeView = vscode.window.createTreeView('flaglens.flags', {
     treeDataProvider: tree,
@@ -72,6 +75,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<FlagLe
     )),
     vscode.commands.registerCommand('flaglens.wrapSelection', writeAction(() => wrapSelectionInFlag(session, context))),
     vscode.commands.registerCommand('flaglens.createMetric', writeAction((event?: unknown) => createMetric(session, index, event))),
+    experimentResults,
+    experimentPanels,
+    vscode.commands.registerCommand('flaglens.openExperiment', (id?: unknown, env?: unknown) => experimentPanels.open(id, env)),
+    vscode.commands.registerCommand('flaglens.showExperiments', () => experimentPanels.pick()),
     vscode.commands.registerCommand('flaglens.refreshExperimentResults', (id?: unknown, env?: unknown) =>
       refreshExperimentResults(session, experimentResults, id, env),
     ),
@@ -114,7 +121,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<FlagLe
   await session.restore();
   updateTreeDescription();
 
-  return context.extensionMode === vscode.ExtensionMode.Test ? { session } : undefined;
+  return context.extensionMode === vscode.ExtensionMode.Test ? { session, tree } : undefined;
 }
 
 /** Blocks a command that changes Flagsmith while `flaglens.readOnly` is on. */

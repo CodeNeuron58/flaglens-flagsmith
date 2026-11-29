@@ -1,11 +1,12 @@
 // Sidebar: project → environments → flags, each flag with an on/off icon and its value.
 
 import * as vscode from 'vscode';
-import type { Environment, Feature, FeatureState, Project } from '../api/types';
+import type { Environment, Experiment, Feature, FeatureState, Project } from '../api/types';
 import { getSettings } from '../config';
 import { formatValue } from '../format';
 import type { WorkspaceReferences } from '../features/workspaceRefs';
-import { workspaceHealth } from '../features/lifecycle';
+import { allExperiments } from '../features/experimentPanel';
+import { flagStaleReason, workspaceHealth } from '../features/lifecycle';
 import { healthSummary, type FlagHealth } from '../lifecycle/health';
 import type { Session } from '../session';
 
@@ -13,7 +14,9 @@ export type FlagNode =
   | { kind: 'message'; label: string; icon?: string; command?: vscode.Command; tooltip?: string }
   | { kind: 'project'; project: Project }
   | { kind: 'environment'; environment: Environment }
-  | { kind: 'flag'; feature: Feature; environment: Environment; state: FeatureState | undefined };
+  | { kind: 'flag'; feature: Feature; environment: Environment; state: FeatureState | undefined }
+  | { kind: 'experiments' }
+  | { kind: 'experiment'; experiment: Experiment; environment: Environment; feature: Feature };
 
 export class FlagsTreeProvider implements vscode.TreeDataProvider<FlagNode>, vscode.Disposable {
   private readonly emitter = new vscode.EventEmitter<FlagNode | undefined>();
@@ -72,6 +75,7 @@ export class FlagsTreeProvider implements vscode.TreeDataProvider<FlagNode>, vsc
       nodes.push({ kind: 'project', project: cache.project });
       this.healthSnapshot = this.refs ? workspaceHealth(this.session, this.refs) : undefined;
       const health = this.healthSnapshot;
+      if (allExperiments(this.session).length) nodes.push({ kind: 'experiments' });
       if (health) {
         const problems = health.unused.length + health.missing.length;
         nodes.push({
@@ -110,6 +114,10 @@ export class FlagsTreeProvider implements vscode.TreeDataProvider<FlagNode>, vsc
           environment: node.environment,
           state: cache.getState(feature.id, node.environment.id),
         }));
+      case 'experiments':
+        return allExperiments(this.session)
+          .sort((a, b) => Number(b.experiment.status === 'running') - Number(a.experiment.status === 'running'))
+          .map((f) => ({ kind: 'experiment', ...f }));
       default:
         return [];
     }
@@ -149,6 +157,26 @@ export class FlagsTreeProvider implements vscode.TreeDataProvider<FlagNode>, vsc
       }
       case 'flag':
         return this.flagItem(node);
+      case 'experiments': {
+        const all = allExperiments(this.session);
+        const running = all.filter((f) => f.experiment.status === 'running').length;
+        const item = new vscode.TreeItem('Experiments', vscode.TreeItemCollapsibleState.Expanded);
+        item.id = 'experiments';
+        item.iconPath = new vscode.ThemeIcon('beaker');
+        item.description = running ? `${running} running` : `${all.length}`;
+        return item;
+      }
+      case 'experiment': {
+        const { experiment, environment, feature } = node;
+        const item = new vscode.TreeItem(experiment.name, vscode.TreeItemCollapsibleState.None);
+        item.id = `experiment:${environment.id}:${experiment.id}`;
+        item.iconPath = new vscode.ThemeIcon(experiment.status === 'running' ? 'beaker' : experiment.status === 'completed' ? 'check' : 'circle-outline');
+        item.description = `${feature.name} · ${experiment.status ?? ''} in ${environment.name}`;
+        item.tooltip = experiment.hypothesis ?? undefined;
+        item.command = { command: 'flaglens.openExperiment', title: 'Open experiment', arguments: [experiment.id, environment.id] };
+        item.contextValue = 'experiment';
+        return item;
+      }
     }
   }
 
@@ -165,7 +193,12 @@ export class FlagsTreeProvider implements vscode.TreeDataProvider<FlagNode>, vsc
       : new vscode.ThemeIcon('question');
     const value = formatValue(state?.feature_state_value);
     const unused = this.healthSnapshot?.unused.includes(feature.name);
-    item.description = [on ? 'on' : state ? 'off' : 'no state', value, unused ? 'unused' : '']
+    const stale = !unused && this.healthSnapshot?.stale?.includes(feature.name);
+    const running = this.session.cache
+      .experimentsForFeature(feature.id)
+      .some((f) => f.environment.id === environment.id && f.experiment.status === 'running');
+    if (running) item.iconPath = new vscode.ThemeIcon('beaker', new vscode.ThemeColor('charts.purple'));
+    item.description = [on ? 'on' : state ? 'off' : 'no state', value, running ? 'experiment' : '', unused ? 'unused' : '', stale ? 'stale' : '']
       .filter(Boolean)
       .join(' · ');
     item.contextValue = on ? 'flag.on' : 'flag.off';
@@ -175,6 +208,9 @@ export class FlagsTreeProvider implements vscode.TreeDataProvider<FlagNode>, vsc
     md.appendMarkdown(on ? '$(pass-filled) on' : '$(circle-large-outline) off');
     if (value) md.appendMarkdown(`\n\nValue: \`${value.replace(/`/g, "'")}\``);
     if (feature.description) md.appendMarkdown(`\n\n${escapeMd(feature.description)}`);
+    if (running) md.appendMarkdown('\n\n$(beaker) An experiment is running on this flag here.');
+    const reason = stale ? flagStaleReason(this.session, feature) : undefined;
+    if (reason) md.appendMarkdown(`\n\n$(trash) Ready to clean up: ${escapeMd(reason)}.`);
     item.tooltip = md;
     return item;
   }

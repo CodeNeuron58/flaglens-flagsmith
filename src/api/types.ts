@@ -63,6 +63,7 @@ export interface FeatureState {
   identity?: number | null;
   feature_segment?: number | null;
   multivariate_feature_state_values?: MultivariateStateValue[];
+  updated_at?: string;
 }
 
 /** An experiment metric (Experimentation, beta): counts one event per environment. */
@@ -88,6 +89,8 @@ export interface Experiment {
   created_at?: string;
   started_at?: string | null;
   ended_at?: string | null;
+  rollout_decision?: string | null;
+  rollout_variant?: number | null;
 }
 
 export interface CreateExperimentInput {

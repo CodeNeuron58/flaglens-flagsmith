@@ -25,6 +25,8 @@ const EXPECTED_COMMANDS = [
   'flaglens.startExperiment',
   'flaglens.refreshExperimentResults',
   'flaglens.rollOutWinner',
+  'flaglens.showExperiments',
+  'flaglens.openExperiment',
 ];
 
 async function run() {

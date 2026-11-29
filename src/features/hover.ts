@@ -23,6 +23,7 @@ export const HOVER_COMMANDS = [
   'flaglens.createMetric',
   'flaglens.refreshExperimentResults',
   'flaglens.rollOutWinner',
+  'flaglens.openExperiment',
 ];
 
 export class FlagHoverProvider implements vscode.HoverProvider {

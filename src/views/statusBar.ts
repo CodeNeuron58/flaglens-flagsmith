@@ -1,17 +1,24 @@
 // Status bar item: server and active environment, or a warning when the server is unreachable.
 
 import * as vscode from 'vscode';
+import { allExperiments } from '../features/experimentPanel';
 import type { Session } from '../session';
 
 export class StatusBar implements vscode.Disposable {
   private readonly item: vscode.StatusBarItem;
+  /** "$(beaker) 1 experiment running": shown only while experiments run. */
+  private readonly experiments: vscode.StatusBarItem;
   private readonly disposables: vscode.Disposable[] = [];
 
   constructor(private readonly session: Session) {
     this.item = vscode.window.createStatusBarItem('flaglens.status', vscode.StatusBarAlignment.Left, 50);
     this.item.name = 'FlagLens';
+    this.experiments = vscode.window.createStatusBarItem('flaglens.experiments', vscode.StatusBarAlignment.Left, 49);
+    this.experiments.name = 'FlagLens Experiments';
+    this.experiments.command = 'flaglens.showExperiments';
     this.disposables.push(
       this.item,
+      this.experiments,
       session.cache.onDidChange(() => this.render()),
       session.onDidChangeEnvironment(() => this.render()),
     );
@@ -20,6 +27,7 @@ export class StatusBar implements vscode.Disposable {
   }
 
   private render(): void {
+    this.renderExperiments();
     const { cache } = this.session;
     const server = this.session.serverDisplayName;
     const env = this.session.activeEnvironment;
@@ -65,6 +73,19 @@ export class StatusBar implements vscode.Disposable {
         item.command = 'flaglens.selectEnvironment';
       }
     }
+  }
+
+  private renderExperiments(): void {
+    const running = this.session.cache.connected
+      ? allExperiments(this.session).filter((f) => f.experiment.status === 'running')
+      : [];
+    if (!running.length) {
+      this.experiments.hide();
+      return;
+    }
+    this.experiments.text = `$(beaker) ${running.length} experiment${running.length === 1 ? '' : 's'} running`;
+    this.experiments.tooltip = running.map((f) => `${f.experiment.name} (${f.feature.name}, ${f.environment.name})`).join('\n');
+    this.experiments.show();
   }
 
   dispose(): void {

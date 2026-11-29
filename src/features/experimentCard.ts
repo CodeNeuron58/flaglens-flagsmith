@@ -11,8 +11,11 @@ import { escapeMd } from '../views/flagsTree';
 const RESULTS_TTL_MS = 30_000;
 
 /** Results fetched on demand when a hover opens, cached briefly per experiment. */
-export class ExperimentResults {
+export class ExperimentResults implements vscode.Disposable {
   private readonly cache = new Map<number, { at: number; results: ParsedResults | undefined }>();
+  private readonly emitter = new vscode.EventEmitter<void>();
+  /** Fires when fresh results arrive. */
+  readonly onDidUpdate = this.emitter.event;
 
   constructor(private readonly session: Session) {}
 
@@ -23,7 +26,9 @@ export class ExperimentResults {
     if (!client) return undefined;
     try {
       const results = parseResults(await client.getExperimentResults(environment.api_key, experiment.id));
+      const changed = JSON.stringify(hit?.results) !== JSON.stringify(results);
       this.cache.set(experiment.id, { at: Date.now(), results });
+      if (changed) this.emitter.fire();
       return results;
     } catch (err) {
       this.session.log.appendLine(`Experiment results for "${experiment.name}" failed: ${errorMessage(err)}`);
@@ -33,6 +38,10 @@ export class ExperimentResults {
 
   forget(experimentId: number): void {
     this.cache.delete(experimentId);
+  }
+
+  dispose(): void {
+    this.emitter.dispose();
   }
 }
 
@@ -100,12 +109,13 @@ export async function appendExperimentCard(
 
   if (metric?.control) {
     const rateHeader = occurrence ? 'Converted' : 'Mean';
-    md.appendMarkdown(`| Variant | Users | ${rateHeader} | Lift | Chance to beat control |\n|---|---|---|---|---|\n`);
+    md.appendMarkdown(`| Variant | Users | ${rateHeader} | Lift | 95% interval | Chance to beat control |\n|---|---|---|---|---|---|\n`);
     const row = (v: VariantResult, isControl: boolean) => {
       const value = occurrence ? `${v.total} (${percent(v.mean, 1)})` : v.mean.toFixed(2);
       const lift = isControl ? '' : signedPercent(v.lift);
       const chance = isControl ? '' : percent(v.chanceToWin);
-      md.appendMarkdown(`| ${escapeMd(optionLabel(experiment, feature, v.key))} | ${v.users} | ${value} | ${lift} | ${chance} |\n`);
+      const ci = isControl || v.ciLow === undefined ? '' : `${signedPercent(v.ciLow)} to ${signedPercent(v.ciHigh)}`;
+      md.appendMarkdown(`| ${escapeMd(optionLabel(experiment, feature, v.key))} | ${v.users} | ${value} | ${lift} | ${ci} | ${chance} |\n`);
     };
     row(metric.control, true);
     for (const v of metric.variants) row(v, false);
@@ -146,7 +156,7 @@ export async function appendExperimentCard(
   }
 
   const args = [experiment.id, environment.id];
-  const links: string[] = [];
+  const links: string[] = [`[$(graph) Open panel](${commandLink('flaglens.openExperiment', args)})`];
   if (!ended) links.push(`[$(refresh) Refresh results](${commandLink('flaglens.refreshExperimentResults', args)})`);
   if (!ended && !getSettings().readOnly) {
     links.push(`[$(rocket) ${v.kind === 'winner' ? 'Roll out the winner…' : 'End experiment…'}](${commandLink('flaglens.rollOutWinner', args)})`);
