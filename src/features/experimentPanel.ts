@@ -128,7 +128,7 @@ export class ExperimentPanels implements vscode.Disposable {
       occurrence: (info?.aggregation ?? 'occurrence') === 'occurrence',
       labels,
       results,
-      refreshLink: ended ? undefined : commandUri('flaglens.refreshExperimentResults', args),
+      refreshLink: ended || getSettings().readOnly ? undefined : commandUri('flaglens.refreshExperimentResults', args),
       rollOutLink: ended || getSettings().readOnly ? undefined : commandUri('flaglens.rollOutWinner', args),
       cspSource: entry.panel.webview.cspSource,
     });

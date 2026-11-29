@@ -14,6 +14,8 @@ const RESULTS_TTL_MS = 30_000;
 export class ExperimentResults implements vscode.Disposable {
   private readonly cache = new Map<number, { at: number; results: ParsedResults | undefined }>();
   private readonly emitter = new vscode.EventEmitter<void>();
+  /** One request per experiment at a time, shared by every hover and panel asking. */
+  private readonly inflight = new Map<number, Promise<ParsedResults | undefined>>();
   /** Fires when fresh results arrive. */
   readonly onDidUpdate = this.emitter.event;
 
@@ -24,16 +26,24 @@ export class ExperimentResults implements vscode.Disposable {
     if (!force && hit && Date.now() - hit.at < RESULTS_TTL_MS) return hit.results;
     const client = this.session.cache.currentClient;
     if (!client) return undefined;
-    try {
-      const results = parseResults(await client.getExperimentResults(environment.api_key, experiment.id));
-      const changed = JSON.stringify(hit?.results) !== JSON.stringify(results);
-      this.cache.set(experiment.id, { at: Date.now(), results });
-      if (changed) this.emitter.fire();
-      return results;
-    } catch (err) {
-      this.session.log.appendLine(`Experiment results for "${experiment.name}" failed: ${errorMessage(err)}`);
-      return hit?.results;
-    }
+    const pending = this.inflight.get(experiment.id);
+    if (pending) return pending;
+    const run = (async () => {
+      try {
+        const results = parseResults(await client.getExperimentResults(environment.api_key, experiment.id));
+        const changed = JSON.stringify(hit?.results) !== JSON.stringify(results);
+        this.cache.set(experiment.id, { at: Date.now(), results });
+        if (changed) this.emitter.fire();
+        return results;
+      } catch (err) {
+        this.session.log.appendLine(`Experiment results for "${experiment.name}" failed: ${errorMessage(err)}`);
+        return hit?.results;
+      } finally {
+        this.inflight.delete(experiment.id);
+      }
+    })();
+    this.inflight.set(experiment.id, run);
+    return run;
   }
 
   forget(experimentId: number): void {
@@ -157,7 +167,9 @@ export async function appendExperimentCard(
 
   const args = [experiment.id, environment.id];
   const links: string[] = [`[$(graph) Open panel](${commandLink('flaglens.openExperiment', args)})`];
-  if (!ended) links.push(`[$(refresh) Refresh results](${commandLink('flaglens.refreshExperimentResults', args)})`);
+  if (!ended && !getSettings().readOnly) {
+    links.push(`[$(refresh) Refresh results](${commandLink('flaglens.refreshExperimentResults', args)})`);
+  }
   if (!ended && !getSettings().readOnly) {
     links.push(`[$(rocket) ${v.kind === 'winner' ? 'Roll out the winner…' : 'End experiment…'}](${commandLink('flaglens.rollOutWinner', args)})`);
   }
@@ -207,7 +219,8 @@ export async function refreshExperimentResults(
         ? 'FlagLens: Flagsmith refreshes results at most once every 5 minutes. Showing the latest results.'
         : `FlagLens: couldn't refresh the results. ${errorMessage(err)}`,
     );
-    store.forget(experiment.id);
+    // Throttled: the cached results are still the latest, so keep them.
+    if (!throttled) store.forget(experiment.id);
     return;
   }
   vscode.window.setStatusBarMessage(`$(beaker) Results for "${experiment.name}" refreshed. Hover the flag to see them.`, 5000);
@@ -303,9 +316,16 @@ export async function rollOutWinner(
       : picked.decision === 'control'
         ? String((experiment as { experiment_rollout?: { feature_state_value?: { value?: string } } }).experiment_rollout?.feature_state_value?.value ?? 'control')
         : undefined;
+  // The code is shared by every environment, so only offer to remove the A/B checks once no
+  // other environment is still running an experiment on this flag.
+  const stillRunning = session.cache
+    .experimentsForFeature(feature.id)
+    .filter((f) => f.experiment.status === 'running' && f.environment.id !== environment.id)
+    .map((f) => f.environment.name);
   const choice = await vscode.window.showInformationMessage(
-    `FlagLens: "${experiment.name}" ended. "${feature.name}" now serves ${what} in ${environment.name}.`,
-    ...(servedValue ? ['Clean Up the Code…'] : []),
+    `FlagLens: "${experiment.name}" ended. "${feature.name}" now serves ${what} in ${environment.name}.` +
+      (stillRunning.length ? ` Its code stays, because experiments still run in ${stillRunning.join(', ')}.` : ''),
+    ...(servedValue && !stillRunning.length ? ['Clean Up the Code…'] : []),
   );
   if (choice && servedValue) {
     await vscode.commands.executeCommand('flaglens.cleanUpFlag', feature.name, { value: servedValue });

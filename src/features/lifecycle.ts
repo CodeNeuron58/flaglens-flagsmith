@@ -87,7 +87,12 @@ export function flagStaleReason(session: Session, feature: Feature): string | un
       enabled: rows.map((r) => r.state?.enabled),
       lastChanged: dates[dates.length - 1],
       created: feature.created_date,
-      experimentEnded: cache.experimentsForFeature(feature.id).some(({ experiment }) => experiment.status === 'completed'),
+      // Ended only when every experiment on the flag is finished (one environment completing
+      // while another still runs doesn't make the code removable).
+      experimentEnded: (() => {
+        const exps = cache.experimentsForFeature(feature.id).map(({ experiment }) => experiment.status);
+        return exps.includes('completed') && !exps.some((s) => s === 'running' || s === 'paused' || s === 'created');
+      })(),
     },
     new Date(),
     getSettings().staleAfterDays,

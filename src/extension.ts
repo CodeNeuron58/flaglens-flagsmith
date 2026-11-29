@@ -79,9 +79,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<FlagLe
     experimentPanels,
     vscode.commands.registerCommand('flaglens.openExperiment', (id?: unknown, env?: unknown) => experimentPanels.open(id, env)),
     vscode.commands.registerCommand('flaglens.showExperiments', () => experimentPanels.pick()),
-    vscode.commands.registerCommand('flaglens.refreshExperimentResults', (id?: unknown, env?: unknown) =>
+    vscode.commands.registerCommand('flaglens.refreshExperimentResults', writeAction((id?: unknown, env?: unknown) =>
       refreshExperimentResults(session, experimentResults, id, env),
-    ),
+    )),
     vscode.commands.registerCommand('flaglens.rollOutWinner', writeAction((id?: unknown, env?: unknown) =>
       rollOutWinner(session, experimentResults, id, env),
     )),
