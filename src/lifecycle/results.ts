@@ -111,7 +111,9 @@ export function verdict(results: ParsedResults | undefined, metric: MetricResult
     .filter((v) => v.chanceToWin !== undefined)
     .sort((a, b) => (b.chanceToWin ?? 0) - (a.chanceToWin ?? 0));
   const best = ranked[0];
-  if (best && (best.chanceToWin ?? 0) >= WIN_THRESHOLD && (best.lift ?? 0) > 0) return { kind: 'winner', variant: best };
+  // chance_to_win already means "moves the metric the good way": Flagsmith flips it for
+  // lower-is-better metrics, so no separate lift-sign check (that would block those winners).
+  if (best && (best.chanceToWin ?? 0) >= WIN_THRESHOLD) return { kind: 'winner', variant: best };
   return { kind: 'no-winner', best };
 }
 

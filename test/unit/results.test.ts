@@ -71,6 +71,25 @@ describe('verdict', () => {
     expect(verdict(close, close.metrics[0], true)).toMatchObject({ kind: 'no-winner', best: { key: 'green' } });
   });
 
+  it('names a winner for lower-is-better metrics (chance_to_win is already directional)', () => {
+    const r = parseResults({
+      results: {
+        as_of: '2026-11-29T00:00:00Z',
+        payload: {
+          metrics: [
+            {
+              metric_id: 1,
+              variants: { control: { n: 300, sum: 60 }, faster: { n: 300, sum: 30 } },
+              // Flagsmith flips chance_to_win for lower-is-better metrics; the lift stays negative.
+              inference: { faster: { lift: -0.5, chance_to_win: 0.99 } },
+            },
+          ],
+        },
+      },
+    })!;
+    expect(verdict(r, r.metrics[0], true)).toMatchObject({ kind: 'winner', variant: { key: 'faster' } });
+  });
+
   it('the demo fixture is not yet conclusive (94% < 95%)', () => {
     const r = parseResults(fixture)!;
     expect(verdict(r, r.metrics[0], true)).toMatchObject({ kind: 'no-winner', best: { key: 'green' } });
