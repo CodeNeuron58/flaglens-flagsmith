@@ -14,6 +14,8 @@ command -v docker >/dev/null || { echo "Docker is required: https://docs.docker.
 command -v node >/dev/null || { echo "Node.js 18+ is required: https://nodejs.org/"; exit 1; }
 docker info >/dev/null 2>&1 || { echo "Docker is installed but not running. Start Docker Desktop and try again."; exit 1; }
 
+echo "Note: this demo uses a fixed demo login and is for local use only. Don't expose it publicly."
+echo
 echo "Starting self-hosted Flagsmith…"
 docker compose up -d
 

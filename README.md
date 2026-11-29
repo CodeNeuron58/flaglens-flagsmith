@@ -53,6 +53,27 @@ so they never wait on the network.
 <!-- Feature GIFs (each under 5 MB): media/sidebar.gif, media/hover.gif, media/quickfix.gif,
      media/wrap.gif, media/toggle.gif -->
 
+## How FlagLens uses Flagsmith
+
+Flagsmith is the source of truth for everything FlagLens shows and changes. It talks to the
+**Flagsmith Admin API** (`/api/v1`) of the server you connect to, built and tested against a
+**self-hosted Flagsmith** running in Docker, with an Organisation API key sent as
+`Authorization: Api-Key …`.
+
+| When | Admin API call |
+| --- | --- |
+| Connect (checks the key) | `GET /projects/` |
+| Every refresh (on connect, on **Refresh**, every 60 s) | `GET /projects/`, `GET /environments/?project={id}`, `GET /projects/{id}/features/`, then `GET /environments/{env key}/featurestates/` for each environment |
+| Create a flag (command, quick fix, wrap) | `POST /projects/{id}/features/` (created **off**) |
+| Toggle a flag | `PATCH /environments/{env key}/featurestates/{id}/`, or, in environments with feature versioning, `POST /environments/{env id}/features/{feature id}/versions/` with `publish_immediately` |
+
+Everything else (hover cards, typo warnings, CodeLens, the sidebar) reads FlagLens' in-memory
+copy of that data, so typing never waits on the network. Lists are paginated and followed to
+the end, so large projects load fully.
+
+Your app still reads flags with the normal Flagsmith SDKs; FlagLens reads the same flag keys
+out of your code so it can tell you when one doesn't exist in Flagsmith.
+
 ## Install
 
 - **From a release:** download `flaglens-flagsmith-<version>.vsix` from
@@ -67,7 +88,7 @@ so they never wait on the network.
 
 ### Try the demo (one command)
 
-Needs Docker and Node.js 18+.
+Needs Docker and Node.js 18+. On Windows, run it in **Git Bash** or **WSL** (it's a Bash script).
 
 ```bash
 git clone https://github.com/CodeNeuron58/flaglens-flagsmith.git
@@ -79,6 +100,9 @@ This starts a self-hosted Flagsmith on <http://localhost:8000>, seeds a **Demo S
 (Development, Staging and Production environments, five flags), creates an Organisation API
 key, and runs the demo shop on <http://localhost:3000>. The API key is written to
 `demo/.flaglens-demo.env` (git-ignored).
+
+> The demo uses a fixed demo login and is meant for your own machine only. Don't expose it
+> on a public network.
 
 Then in VS Code:
 
