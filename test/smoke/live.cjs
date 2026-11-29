@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const vscode = require('vscode');
+const { flows } = require('./liveFlows.cjs');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -33,6 +34,7 @@ async function run() {
   await session.useCredentials(process.env.FLAGLENS_LIVE_URL, process.env.FLAGLENS_LIVE_KEY);
   try {
     await checks(session, api.tree);
+    await flows(session, path.resolve(__dirname, '../../demo/shop'));
   } finally {
     await session.signOut(); // never leave the key in the test profile
   }
