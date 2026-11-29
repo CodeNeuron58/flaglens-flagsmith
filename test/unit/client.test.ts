@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FlagsmithApiError, FlagsmithClient, typedValue } from '../../src/api/client';
+import { experimentBody, FlagsmithApiError, FlagsmithClient, typedValue } from '../../src/api/client';
 import { fakeFetch, json, page, type RecordedCall } from './helpers';
 
 const SERVER = 'http://localhost:8000';
@@ -207,6 +207,32 @@ describe('FlagsmithClient', () => {
     await api.archiveFeature(2, 7);
     expect(calls[0].method).toBe('PATCH');
     expect(calls[0].body).toEqual({ is_archived: true });
+  });
+
+  it('builds the documented create-experiment body', () => {
+    expect(
+      experimentBody({
+        feature: 5,
+        name: 'Button test',
+        hypothesis: 'Green sells more',
+        metric: 3,
+        expectedDirection: 'increase',
+        rolloutPercentage: 100,
+        controlValue: 'blue',
+        allocations: [{ optionId: 1, percentage: 50 }],
+      }),
+    ).toEqual({
+      feature: 5,
+      name: 'Button test',
+      hypothesis: 'Green sells more',
+      metrics: [{ metric: 3, expected_direction: 'increase' }],
+      experiment_rollout: {
+        enabled: true,
+        rollout_percentage: 100,
+        feature_state_value: { type: 'string', value: 'blue' },
+        multivariate_feature_state_values: [{ multivariate_feature_option: 1, percentage_allocation: 50 }],
+      },
+    });
   });
 
   it('sends values in the typed shape', () => {

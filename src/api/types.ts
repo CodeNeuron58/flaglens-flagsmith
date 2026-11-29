@@ -76,6 +76,32 @@ export interface ExperimentMetric {
   definition?: { version?: number; event?: string };
 }
 
+/** An experiment (Experimentation, beta) on a multivariate flag in one environment. */
+export interface Experiment {
+  id: number;
+  name: string;
+  hypothesis?: string | null;
+  /** e.g. "draft", "running", "ended" (exact values vary by server version). */
+  status?: string | null;
+  feature: number | { id: number; name?: string };
+  metrics?: { metric: number | { id: number; name?: string }; expected_direction?: string }[];
+  created_at?: string;
+  started_at?: string | null;
+  ended_at?: string | null;
+}
+
+export interface CreateExperimentInput {
+  feature: number;
+  name: string;
+  hypothesis: string;
+  metric: number;
+  expectedDirection: 'increase' | 'decrease';
+  rolloutPercentage: number;
+  controlValue: FlagValue;
+  /** Option id -> percentage; the control gets the remainder. */
+  allocations: { optionId: number; percentage: number }[];
+}
+
 export interface CreateMetricInput {
   name: string;
   event: string;

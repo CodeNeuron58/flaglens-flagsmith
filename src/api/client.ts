@@ -4,8 +4,10 @@
 
 import type {
   CreateFeatureInput,
+  CreateExperimentInput,
   CreateMetricInput,
   Environment,
+  Experiment,
   ExperimentMetric,
   Feature,
   FeatureState,
@@ -100,7 +102,41 @@ export class FlagsmithClient {
     return this.getAll<ExperimentMetric>(`/environments/${encodeURIComponent(environmentKey)}/experiment-metrics/`);
   }
 
+  /** Experiments of an environment. Fails with notFound when Experimentation is off. */
+  listExperiments(environmentKey: string): Promise<Experiment[]> {
+    return this.getAll<Experiment>(`/environments/${encodeURIComponent(environmentKey)}/experiments/`);
+  }
+
+  /** Latest computed results (raw: the shape is still a beta API, so callers parse defensively). */
+  getExperimentResults(environmentKey: string, experimentId: number): Promise<unknown> {
+    return this.request<unknown>(
+      `/environments/${encodeURIComponent(environmentKey)}/experiments/${experimentId}/results/`,
+    );
+  }
+
   // ---- writes ------------------------------------------------------------
+
+  /** Asks Flagsmith to recompute results (allowed at most once every 5 minutes). */
+  refreshExperimentResults(environmentKey: string, experimentId: number): Promise<unknown> {
+    return this.request<unknown>(
+      `/environments/${encodeURIComponent(environmentKey)}/experiments/${experimentId}/results/refresh/`,
+      { method: 'POST' },
+    );
+  }
+
+  createExperiment(environmentKey: string, input: CreateExperimentInput): Promise<Experiment> {
+    return this.request<Experiment>(`/environments/${encodeURIComponent(environmentKey)}/experiments/`, {
+      method: 'POST',
+      body: JSON.stringify(experimentBody(input)),
+    });
+  }
+
+  startExperiment(environmentKey: string, experimentId: number): Promise<Experiment> {
+    return this.request<Experiment>(
+      `/environments/${encodeURIComponent(environmentKey)}/experiments/${experimentId}/start/`,
+      { method: 'POST' },
+    );
+  }
 
   /** Creates an experiment metric that counts `event` in one environment. */
   createMetric(environmentKey: string, input: CreateMetricInput): Promise<ExperimentMetric> {
@@ -288,6 +324,25 @@ export function normaliseFeatureState(raw: RawFeatureState): FeatureState {
           : (typed.string_value ?? typed.integer_value ?? typed.boolean_value ?? null);
   }
   return { ...raw, feature, feature_state_value: (value ?? null) as FlagValue };
+}
+
+/** The create-experiment body documented in Flagsmith's experimentation guide. */
+export function experimentBody(input: CreateExperimentInput): Record<string, unknown> {
+  return {
+    feature: input.feature,
+    name: input.name,
+    hypothesis: input.hypothesis,
+    metrics: [{ metric: input.metric, expected_direction: input.expectedDirection }],
+    experiment_rollout: {
+      enabled: true,
+      rollout_percentage: input.rolloutPercentage,
+      feature_state_value: { type: 'string', value: input.controlValue === null ? 'control' : String(input.controlValue) },
+      multivariate_feature_state_values: input.allocations.map((a) => ({
+        multivariate_feature_option: a.optionId,
+        percentage_allocation: a.percentage,
+      })),
+    },
+  };
 }
 
 /** Converts a plain value into the typed shape the write endpoints expect. */

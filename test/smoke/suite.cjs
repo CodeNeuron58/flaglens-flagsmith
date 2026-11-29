@@ -22,6 +22,7 @@ const EXPECTED_COMMANDS = [
   'flaglens.showFlagHealth',
   'flaglens.wrapAsExperiment',
   'flaglens.createMetric',
+  'flaglens.startExperiment',
 ];
 
 async function run() {

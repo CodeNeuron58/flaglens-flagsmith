@@ -177,6 +177,12 @@
         "title": "Create Experiment Metric…",
         "category": "FlagLens",
         "icon": "$(graph)"
+      },
+      {
+        "command": "flaglens.startExperiment",
+        "title": "Start Experiment…",
+        "category": "FlagLens",
+        "icon": "$(beaker)"
       }
     ],
     "keybindings": [
@@ -278,6 +284,11 @@
           "command": "flaglens.cleanUpFlag",
           "when": "view == flaglens.flags && viewItem =~ /^flag/",
           "group": "3_lifecycle@2"
+        },
+        {
+          "command": "flaglens.startExperiment",
+          "when": "view == flaglens.flags && viewItem =~ /^flag/ && !config.flaglens.readOnly",
+          "group": "4_experiment@1"
         }
       ],
       "commandPalette": [
@@ -319,6 +330,10 @@
         },
         {
           "command": "flaglens.createMetric",
+          "when": "flaglens.connected && !config.flaglens.readOnly"
+        },
+        {
+          "command": "flaglens.startExperiment",
           "when": "flaglens.connected && !config.flaglens.readOnly"
         }
       ]

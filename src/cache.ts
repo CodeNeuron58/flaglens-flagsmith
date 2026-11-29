@@ -3,7 +3,7 @@
 // Pure: no VS Code imports.
 
 import type { FlagsmithClient } from './api/client';
-import type { Environment, ExperimentMetric, Feature, FeatureState, Project } from './api/types';
+import type { Environment, Experiment, ExperimentMetric, Feature, FeatureState, Project } from './api/types';
 
 export type CacheStatus = 'disconnected' | 'loading' | 'ready' | 'error';
 
@@ -37,6 +37,8 @@ export class FlagCache {
   private states = new Map<number, Map<number, FeatureState>>();
   /** envId -> experiment metrics; absent when Experimentation is off or unreachable. */
   private metrics = new Map<number, ExperimentMetric[]>();
+  /** envId -> experiments; absent when Experimentation is off or unreachable. */
+  private experiments = new Map<number, Experiment[]>();
 
   /** Project to select on refresh; falls back to the first project. */
   preferredProjectId: number | undefined;
@@ -102,6 +104,7 @@ export class FlagCache {
       let features: Feature[] = [];
       const states = new Map<number, Map<number, FeatureState>>();
       const metrics = new Map<number, ExperimentMetric[]>();
+      const experiments = new Map<number, Experiment[]>();
 
       if (project) {
         [environments, features] = await Promise.all([
@@ -116,8 +119,9 @@ export class FlagCache {
           // so a failure here never fails the refresh.
           try {
             metrics.set(env.id, await client.listMetrics(env.api_key));
+            experiments.set(env.id, await client.listExperiments(env.api_key));
           } catch {
-            // leave this environment without metrics
+            // leave this environment without metrics / experiments
           }
         });
       }
@@ -130,6 +134,7 @@ export class FlagCache {
       this.featureByName = new Map(this._features.map((f) => [f.name, f]));
       this.states = states;
       this.metrics = metrics;
+      this.experiments = experiments;
       this._status = 'ready';
       this._lastError = undefined;
       this._lastUpdated = new Date();
@@ -252,6 +257,18 @@ export class FlagCache {
     return out;
   }
 
+/** Experiments on a flag, with their environment, newest first. */
+  experimentsForFeature(featureId: number): { experiment: Experiment; environment: Environment }[] {
+    const out: { experiment: Experiment; environment: Environment }[] = [];
+    for (const environment of this._environments) {
+      for (const experiment of this.experiments.get(environment.id) ?? []) {
+        const fid = typeof experiment.feature === 'object' ? experiment.feature.id : experiment.feature;
+        if (fid === featureId) out.push({ experiment, environment });
+      }
+    }
+    return out.sort((a, b) => b.experiment.id - a.experiment.id);
+  }
+
   /** Adds a metric created through the API so warnings update before the next refresh. */
   addMetric(environmentId: number, metric: ExperimentMetric): void {
     this.metrics.set(environmentId, [...this.metricsFor(environmentId), metric]);
@@ -268,6 +285,7 @@ export class FlagCache {
     this.featureByName = new Map();
     this.states = new Map();
     this.metrics = new Map();
+    this.experiments = new Map();
   }
 
   private emit(): void {

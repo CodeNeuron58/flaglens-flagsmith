@@ -14,6 +14,7 @@ import { toggleFlag } from './features/toggle';
 import { wrapSelectionInFlag } from './features/wrap';
 import { wrapAsExperiment } from './features/wrapAb';
 import { createMetric } from './features/metrics';
+import { startExperiment } from './features/experiments';
 import { Session } from './session';
 import { FlagsTreeProvider, type FlagNode } from './views/flagsTree';
 import { StatusBar } from './views/statusBar';
@@ -69,6 +70,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<FlagLe
     )),
     vscode.commands.registerCommand('flaglens.wrapSelection', writeAction(() => wrapSelectionInFlag(session, context))),
     vscode.commands.registerCommand('flaglens.createMetric', writeAction((event?: unknown) => createMetric(session, index, event))),
+    vscode.commands.registerCommand('flaglens.startExperiment', writeAction((arg?: unknown) => startExperiment(session, index, arg))),
     vscode.commands.registerCommand('flaglens.wrapAsExperiment', writeAction(() => wrapAsExperiment(session, context))),
 
     vscode.commands.registerCommand('flaglens.findReferences', (arg?: unknown) => findReferences(session, index, refs, arg)),
