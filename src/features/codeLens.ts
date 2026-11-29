@@ -2,6 +2,7 @@
 
 import * as vscode from 'vscode';
 import { getSettings } from '../config';
+import { checkEvent } from '../detect/events';
 import { flagStaleReason } from './lifecycle';
 import { stateSummary } from '../format';
 import type { Session } from '../session';
@@ -104,6 +105,18 @@ export class FlagCodeLensProvider implements vscode.CodeLensProvider, vscode.Dis
         const names = [...new Set(metrics.map((m) => m.metric.name))].join(', ');
         const envs = [...new Set(metrics.map((m) => m.environment.name))].join(', ');
         out.push(new vscode.CodeLens(range, { title: `$(graph) counted by ${names} (${envs})`, command: '' }));
+        continue;
+      }
+      const check = checkEvent(ref.key, cache.metricEvents());
+      const suggestion = check.status === 'case' ? check.expected : check.status === 'near' ? check.suggestion : undefined;
+      if (suggestion) {
+        out.push(
+          new vscode.CodeLens(range, {
+            title: `$(warning) ${ref.key}: did you mean "${suggestion}"?${check.status === 'case' ? ' (metric events are case-sensitive)' : ''}`,
+            tooltip: 'Press Ctrl+. on the event name to change it',
+            command: '',
+          }),
+        );
       } else if (!getSettings().readOnly) {
         out.push(
           new vscode.CodeLens(range, {
