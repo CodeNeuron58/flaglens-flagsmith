@@ -139,7 +139,31 @@ export class Session implements vscode.Disposable {
     } catch (err) {
       this.log.appendLine(`Refresh failed: ${errorMessage(err)}`);
       if (!options.silent) await this.showError(err);
+      return;
     }
+    await this.checkActiveEnvironment();
+  }
+
+  /**
+   * If the saved environment was deleted (or never existed in this project), say so once
+   * and forget it, instead of silently showing the first environment.
+   */
+  private async checkActiveEnvironment(): Promise<void> {
+    const envs = this.cache.environments;
+    if (!this.serverUrl || !envs.length) return;
+    const key = this.credentials.getEnvironmentKey(this.serverUrl);
+    if (!key || envs.some((e) => e.api_key === key)) return;
+    await this.credentials.setEnvironmentKey(this.serverUrl, undefined);
+    this.envEmitter.fire();
+    this.log.appendLine(`Saved environment no longer exists; using "${envs[0].name}".`);
+    void vscode.window
+      .showWarningMessage(
+        `FlagLens: your selected environment no longer exists in "${this.cache.project?.name ?? 'this project'}". Showing "${envs[0].name}" instead.`,
+        'Select Environment',
+      )
+      .then((choice) => {
+        if (choice) void this.selectEnvironment();
+      });
   }
 
   async showError(err: unknown): Promise<void> {
@@ -235,6 +259,8 @@ export class Session implements vscode.Disposable {
     );
     if (!picked || !this.serverUrl) return;
     await this.credentials.setProjectId(this.serverUrl, picked.project.id);
+    // Environments belong to a project, so the saved one no longer applies.
+    if (picked.project.id !== this.cache.project?.id) await this.credentials.setEnvironmentKey(this.serverUrl, undefined);
     this.cache.preferredProjectId = picked.project.id;
     await this.refresh();
     this.envEmitter.fire();
