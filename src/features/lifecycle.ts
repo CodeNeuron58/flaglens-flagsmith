@@ -208,7 +208,7 @@ export async function cleanUpFlag(
   }
   if (!edits.length) {
     const choice = await vscode.window.showWarningMessage(
-      `FlagLens: none of the ${locations.length} check(s) for "${name}" is a shape FlagLens can remove safely. ${skipped[0]?.reason ?? ''}`,
+      `FlagLens left the ${locations.length === 1 ? 'check' : `${locations.length} checks`} for "${name}" untouched. ${skipped[0]?.reason ?? ''}`,
       'Show First',
       'Show Log',
     );

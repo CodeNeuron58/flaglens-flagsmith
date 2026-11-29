@@ -67,8 +67,8 @@ export function cleanUpAt(
 
 const NOT_THIS_SHAPE = 'not-this-shape';
 const UNSUPPORTED =
-  "This check isn't a shape FlagLens can safely remove. Supported: if (flag check) { … } else { … }, " +
-  'the JSX {check && ( … )} and {check ? ( … ) : ( … )} blocks, and Python if/else.';
+  'It only removes if (check) { … } else { … }, the JSX {check && ( … )} and {check ? ( … ) : ( … )} blocks, ' +
+  'and Python if/else; this one is a different shape (for example, a value read into a variable).';
 const TOO_COMPLEX = 'The condition does more than check this one flag, so FlagLens leaves it to you.';
 
 function escapeRegex(s: string): string {
