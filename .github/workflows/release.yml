@@ -1,9 +1,13 @@
 name: Release
 
-# Push a tag like v0.1.0 to build the .vsix, attach it to a GitHub Release and,
-# when the tokens are configured as repository secrets, publish it:
-#   OVSX_PAT  - Open VSX access token      (https://open-vsx.org/user-settings/tokens)
-#   VSCE_PAT  - VS Code Marketplace token  (Azure DevOps PAT with Marketplace > Manage)
+# Push a tag like v0.1.0 to:
+#   1. build the .vsix,
+#   2. create a GitHub Release with the .vsix attached,
+#   3. publish to Open VSX, if the OVSX_PAT secret is set (https://open-vsx.org/user-settings/tokens).
+#
+# The VS Code Marketplace is uploaded by hand: download the .vsix from the release and upload
+# it at https://marketplace.visualstudio.com/manage. The Marketplace step below only runs if a
+# VSCE_PAT secret exists, so without one it is skipped and the release still succeeds.
 
 on:
   push:
@@ -51,6 +55,6 @@ jobs:
         if: ${{ env.OVSX_PAT != '' }}
         run: npx --yes ovsx publish *.vsix -p "$OVSX_PAT"
 
-      - name: Publish to VS Code Marketplace
+      - name: Publish to VS Code Marketplace (optional, skipped without VSCE_PAT)
         if: ${{ env.VSCE_PAT != '' }}
         run: npx vsce publish --packagePath *.vsix -p "$VSCE_PAT"

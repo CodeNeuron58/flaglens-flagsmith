@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="media/icon.png" width="96" alt="FlagLens icon">
+  <img src="https://raw.githubusercontent.com/CodeNeuron58/flaglens-flagsmith/main/media/icon.png" width="96" alt="FlagLens icon">
 </p>
 
 <h1 align="center">FlagLens for Flagsmith</h1>
@@ -16,7 +16,7 @@
 
 <!-- Hero GIF: a typo being caught, then the experiment card. Record and save as media/hero.gif
 (under 5 MB), then uncomment:
-<p align="center"><img src="media/hero.gif" alt="FlagLens catching a flag-name typo" width="800"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/CodeNeuron58/flaglens-flagsmith/main/media/hero.gif" alt="FlagLens catching a flag-name typo" width="800"></p>
 -->
 
 A mistyped flag name doesn't crash anything. The SDK quietly returns `false`, and your new
@@ -143,13 +143,20 @@ and event names out of your code so it can tell you when one doesn't exist in Fl
 
 ## Install
 
+- **VS Code Marketplace:**
+  [FlagLens for Flagsmith](https://marketplace.visualstudio.com/items?itemName=codeneuron58.flaglens-flagsmith),
+  or search for "FlagLens" in the Extensions view, or run:
+  ```bash
+  code --install-extension codeneuron58.flaglens-flagsmith
+  ```
+- **Open VSX** (Cursor, VSCodium, Windsurf and other VS Code forks):
+  [codeneuron58/flaglens-flagsmith](https://open-vsx.org/extension/codeneuron58/flaglens-flagsmith)
 - **From a release:** download `flaglens-flagsmith-<version>.vsix` from
   [GitHub Releases](https://github.com/CodeNeuron58/flaglens-flagsmith/releases), then run
-  **Extensions: Install from VSIX…** in VS Code, or:
+  **Extensions: Install from VSIX…**, or:
   ```bash
   code --install-extension flaglens-flagsmith-0.1.0.vsix
   ```
-- **VS Code Marketplace and Open VSX:** coming soon.
 
 ## Quick start
 
