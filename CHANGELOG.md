@@ -32,8 +32,14 @@ All notable changes to FlagLens are listed here. The format follows
   honest "collecting data" and sample-ratio-mismatch states, **Refresh results** and
   **Roll out the winner**.
 - **Find references** across the workspace (Shift+F12 on a flag key).
-- **Clean up flag**: removes a flag's checks and keeps the chosen side, through VS Code's
-  Refactor Preview, then offers to archive the flag.
+- **Clean up flag**: removes a flag's checks and keeps the chosen side (on, off, or one
+  variation of an A/B check), through VS Code's Refactor Preview, then offers to archive the
+  flag. Rolling out an experiment winner offers it straight away.
+- **Experiment panel** (charts per variant, credible interval), an **Experiments** list and
+  beaker icons in the sidebar, and a status bar item while experiments run.
+- **Stale flags** (`flaglens.staleAfterDays`): marked in the sidebar, Flag health and with a
+  clean-up CodeLens.
+- CodeLens above `trackEvent` calls naming the metric that counts the event.
 - **Toggle from the editor** with a confirmation, and a second one for production.
 - **CodeLens** above flag checks, e.g. `on in dev · off in prod`.
 - **Read-only mode** (`flaglens.readOnly`) and a **Get Started** walkthrough.

@@ -61,8 +61,8 @@ FlagLens does both, in VS Code.
 | **01 Create a flag**: a multivariate flag holds the versions you want to compare | Select the code for version A (and Alt-select version B), run **Wrap as A/B Test** (`Ctrl+Alt+Shift+F`). FlagLens creates a multivariate flag with a keyed variant and writes the experiment check. |
 | **02 Pick a metric**: the event that counts as success | Hover a `trackEvent('purchase')` call to see which metric counts it, or **Create Experiment Metric** straight from it. Event typos and case mismatches are flagged as you type. |
 | **03 Split the traffic**: how many users join and how they're split | **Start Experiment**: pick the flag, environment, metric, rollout % and variation split (equal or custom), review, start. |
-| **04 Ship the winner**: win probability per version, roll the winner out with the same flag | Hover the flag: the **experiment card** shows users, conversions, lift and chance to beat control per variant. **Roll out the winner** ends the experiment and serves it. |
-| **After the round** | **Clean Up Flag** removes the flag checks from your code and keeps the code that won, then offers to archive the flag. |
+| **04 Ship the winner**: win probability per version, roll the winner out with the same flag | Hover the flag: the **experiment card** shows users, conversions, lift, the 95% credible interval and chance to beat control per variant; **Open panel** shows them as charts. **Roll out the winner** ends the experiment and serves it. |
+| **After the round** | Rolling out offers **Clean Up the Code**: FlagLens removes the A/B checks and keeps the winning variation's code, then offers to archive the flag. |
 
 <!-- Feature GIFs (each under 5 MB): media/sidebar.gif, media/hover.gif, media/quickfix.gif,
      media/wrap-ab.gif, media/experiment.gif, media/cleanup.gif -->
@@ -71,8 +71,10 @@ FlagLens does both, in VS Code.
 
 **See and fix**
 - **Flag explorer.** A sidebar listing your project's environments and flags, with on/off
-  icons and values, and a **Flag health** row: flags no code uses ("unused", candidates to
-  archive) and keys in code that aren't in Flagsmith ("missing").
+  icons and values, a beaker on flags with a running experiment, an **Experiments** list, and a
+  **Flag health** row: flags no code uses ("unused"), keys in code that aren't in Flagsmith
+  ("missing"), and flags ready to clean up ("stale": the experiment ended, or on or off
+  everywhere and unchanged for 30 days).
 - **Hover card.** Hover any flag key to see its state and value in every environment, its
   description, the A/B split of multivariate flags, any experiment's live results, and links
   to toggle, find references, clean up or open it in the dashboard.
@@ -84,9 +86,14 @@ FlagLens does both, in VS Code.
   when the project has metrics.
 - **Find references** (Shift+F12 on a flag key, or from the sidebar) across the whole
   workspace, not just open files.
-- **CodeLens.** A line above each flag check, e.g. `new_checkout: on in dev · off in staging · off in prod`.
+- **CodeLens.** A line above each flag check, e.g. `new_checkout: on in dev · off in staging · off in prod`,
+  with a **clean up** link on stale flags, and above each `trackEvent` the metric that counts it.
+- **Experiment panel.** Charts per variant: conversion rate, chance to beat control and the
+  credible interval of the lift, with Refresh and Roll out buttons. Open it from the hover,
+  the sidebar's Experiments list, or **Show Experiments**.
 - **Status bar.** Shows the server and active environment, and turns into a warning if the
-  server goes down. Cached data stays visible.
+  server goes down. Cached data stays visible. While experiments run, a second item shows how
+  many.
 
 **Change**
 - **Wrap selection in flag** (`Ctrl+Alt+F`): creates the flag (off everywhere) and wraps the
@@ -98,7 +105,8 @@ FlagLens does both, in VS Code.
   asks first, and production asks twice.
 - **Experiments.** Create metrics, start experiments, refresh results and roll out the winner.
 - **Clean up flag.** Removes every supported check for a flag across the workspace and keeps
-  the side you choose. You review each change in VS Code's Refactor Preview first, and Ctrl+Z
+  the side you choose: the on or off code, or, for A/B checks, the code of one variation (the
+  rolled-out winner is starred). You review each change in VS Code's Refactor Preview first, and Ctrl+Z
   undoes it. Shapes it can't remove safely (else-if chains, combined conditions) are listed,
   never guessed.
 
@@ -203,7 +211,8 @@ a self-hosted server, and a warehouse connected per environment.
 | FlagLens: Start Experiment… | Pick flag, metric and split, then start the experiment |
 | FlagLens: Find Flag References | Every use of a flag in the workspace |
 | FlagLens: Clean Up Flag… | Remove a flag's checks and keep one side |
-| FlagLens: Show Flag Health | Unused and missing flags |
+| FlagLens: Show Flag Health | Unused, missing and stale flags |
+| FlagLens: Show Experiments | Every experiment in the project; opens its panel |
 | FlagLens: Show Log | Open the FlagLens output channel |
 
 Refresh results and Roll out the winner are in the experiment card of a flag's hover.
@@ -222,6 +231,7 @@ Refresh results and Roll out the winner are in the experiment card of a flag's h
 | `flaglens.diagnostics.enabled` | `true` | Warn about unknown flag keys. |
 | `flaglens.diagnostics.requireFlagsmithReference` | `true` | Only warn in files that mention `flagsmith`. |
 | `flaglens.events.diagnostics` | `true` | Check `trackEvent` names against experiment metrics. |
+| `flaglens.staleAfterDays` | `30` | Days on or off everywhere, unchanged, before a flag counts as stale. `0` turns it off. |
 | `flaglens.codeLens.enabled` | `true` | Show the state summary above flag checks. |
 | `flaglens.readOnly` | `false` | Look, don't touch: hides and blocks every action that changes Flagsmith. |
 
@@ -280,8 +290,8 @@ it. Never paste it into a screenshot, a video or an issue.
 
 - Experimentation is a **beta** in Flagsmith; FlagLens follows its current API and parses
   results defensively.
-- Clean Up supports the shapes FlagLens' Wrap command writes plus plain `if`/`else` checks;
-  A/B (value comparison) checks are left for you.
+- Clean Up supports the shapes FlagLens' Wrap and Wrap as A/B Test commands write, plus plain
+  `if`/`else` checks and value comparisons; else-if chains and combined conditions are left for you.
 - Toggling in environments that use **v2 feature versioning** publishes a new version
   immediately.
 - Segment and identity overrides aren't shown or edited.
@@ -290,7 +300,6 @@ it. Never paste it into a screenshot, a video or an issue.
 
 ## Roadmap
 
-- Clean Up for A/B checks (keep the winning variation's code)
 - More SDKs: Ruby, .NET, Flutter
 - Segment overrides in the hover card
 
