@@ -4,6 +4,7 @@
 import * as vscode from 'vscode';
 import type { Feature } from '../api/types';
 import { getSettings } from '../config';
+import { checkEvent } from '../detect/events';
 import { formatSplit, formatValue, multivariateSplit } from '../format';
 import { suggest } from '../fuzzy';
 import type { Session } from '../session';
@@ -18,6 +19,7 @@ export const HOVER_COMMANDS = [
   'flaglens.openInDashboard',
   'flaglens.findReferences',
   'flaglens.cleanUpFlag',
+  'flaglens.createMetric',
 ];
 
 export class FlagHoverProvider implements vscode.HoverProvider {
@@ -28,12 +30,17 @@ export class FlagHoverProvider implements vscode.HoverProvider {
 
   provideHover(doc: vscode.TextDocument, position: vscode.Position): vscode.Hover | undefined {
     const ref = this.index.referenceAt(doc, position);
-    if (!ref) return undefined;
+    const event = ref ? undefined : this.index.eventAt(doc, position);
+    if (!ref && !event) return undefined;
     const md = new vscode.MarkdownString(undefined, true);
     md.isTrusted = { enabledCommands: HOVER_COMMANDS };
     md.supportHtml = false;
-    buildHover(md, this.session, ref.key);
-    return new vscode.Hover(md, ref.range);
+    if (ref) {
+      buildHover(md, this.session, ref.key);
+      return new vscode.Hover(md, ref.range);
+    }
+    if (!eventHover(md, this.session, event!.key)) return undefined;
+    return new vscode.Hover(md, event!.range);
   }
 }
 
@@ -127,6 +134,37 @@ function knownFlag(md: vscode.MarkdownString, session: Session, feature: Feature
   if (cache.status === 'error') {
     md.appendMarkdown(`\n\n$(warning) _Offline: showing data from ${cache.lastUpdated?.toLocaleTimeString()}._`);
   }
+}
+
+/** Hover on trackEvent('…'): which metrics count the event. False when there's nothing to say. */
+function eventHover(md: vscode.MarkdownString, session: Session, event: string): boolean {
+  const { cache } = session;
+  if (!cache.hasData || !cache.hasMetrics) return false;
+  md.appendMarkdown(`$(graph) Event **\`${event}\`**\n\n`);
+  const counted = cache.metricsForEvent(event);
+  if (counted.length) {
+    md.appendMarkdown('| Metric | Environment | Better when |\n|---|---|---|\n');
+    for (const { metric, environment } of counted) {
+      const better = metric.direction === 'down' ? 'lower' : 'higher';
+      md.appendMarkdown(`| ${tableSafe(escapeMd(metric.name))} | ${tableSafe(escapeMd(environment.name))} | ${better} |\n`);
+    }
+    md.appendMarkdown('\n');
+    return true;
+  }
+  const check = checkEvent(event, cache.metricEvents());
+  if (check.status === 'case') {
+    md.appendMarkdown(
+      `$(error) No metric counts this event. Metric events are **case-sensitive**: the metric counts \`${check.expected}\`.\n\n`,
+    );
+  } else if (check.status === 'near') {
+    md.appendMarkdown(`$(warning) No metric counts this event. Did you mean \`${check.suggestion}\`?\n\n`);
+  } else {
+    md.appendMarkdown('No Flagsmith metric counts this event yet, so experiments ignore it.\n\n');
+  }
+  if (!getSettings().readOnly) {
+    md.appendMarkdown(`[$(add) Create a metric for \`${event}\`](${commandLink('flaglens.createMetric', [event])})`);
+  }
+  return true;
 }
 
 function tableSafe(text: string): string {

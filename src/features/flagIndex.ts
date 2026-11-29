@@ -4,11 +4,14 @@
 import * as vscode from 'vscode';
 import { getSettings } from '../config';
 import { compilePatterns, type DetectionPattern } from '../detect/patterns';
+import { scanEvents } from '../detect/events';
 import { mentionsFlagsmith, referenceAt, scanText, type FlagReference } from '../detect/scan';
 
 interface Entry {
   version: number;
   refs: FlagReference[];
+  /** trackEvent('…') conversion events. */
+  events: FlagReference[];
   mentionsFlagsmith: boolean;
 }
 
@@ -68,6 +71,7 @@ export class FlagIndex implements vscode.Disposable {
     const entry: Entry = {
       version: doc.version,
       refs: scanText(text, this.patterns),
+      events: scanEvents(text),
       mentionsFlagsmith: mentionsFlagsmith(text),
     };
     this.entries.set(key, entry);
@@ -92,6 +96,18 @@ export class FlagIndex implements vscode.Disposable {
   referenceAt(doc: vscode.TextDocument, position: vscode.Position): LocatedReference | undefined {
     if (!this.isSupported(doc)) return undefined;
     const ref = referenceAt(this.entry(doc).refs, doc.offsetAt(position));
+    return ref ? { ...ref, range: toRange(doc, ref) } : undefined;
+  }
+
+  /** Experiment conversion events (trackEvent / track_event / TrackEvent) in the document. */
+  events(doc: vscode.TextDocument): LocatedReference[] {
+    if (!this.isSupported(doc)) return [];
+    return this.entry(doc).events.map((ref) => ({ ...ref, range: toRange(doc, ref) }));
+  }
+
+  eventAt(doc: vscode.TextDocument, position: vscode.Position): LocatedReference | undefined {
+    if (!this.isSupported(doc)) return undefined;
+    const ref = referenceAt(this.entry(doc).events, doc.offsetAt(position));
     return ref ? { ...ref, range: toRange(doc, ref) } : undefined;
   }
 

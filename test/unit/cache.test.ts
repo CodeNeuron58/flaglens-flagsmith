@@ -119,6 +119,22 @@ describe('FlagCache', () => {
     expect(cache.project?.name).toBe('Blog');
   });
 
+  it('loads experiment metrics when the server has them, and tolerates servers without', async () => {
+    const { cache } = connectedCache(
+      demoRoutes({
+        'GET /environments/dev/experiment-metrics/': page([
+          { id: 1, name: 'Purchases', aggregation: 'occurrence', direction: 'up', definition: { version: 1, event: 'purchase' } },
+        ]),
+        // prod: no route, so 404 (Experimentation off) and the refresh still succeeds
+      }),
+    );
+    await cache.refresh();
+    expect(cache.status).toBe('ready');
+    expect(cache.hasMetrics).toBe(true);
+    expect(cache.metricEvents()).toEqual(['purchase']);
+    expect(cache.metricsForEvent('purchase').map((m) => m.environment.name)).toEqual(['Development']);
+  });
+
   it('notifies listeners and clears on disconnect', async () => {
     const { cache } = connectedCache();
     const listener = vi.fn();

@@ -65,6 +65,24 @@ export interface FeatureState {
   multivariate_feature_state_values?: MultivariateStateValue[];
 }
 
+/** An experiment metric (Experimentation, beta): counts one event per environment. */
+export interface ExperimentMetric {
+  id: number;
+  name: string;
+  /** e.g. "occurrence" */
+  aggregation?: string;
+  /** "up" or "down": which way is better. */
+  direction?: string;
+  definition?: { version?: number; event?: string };
+}
+
+export interface CreateMetricInput {
+  name: string;
+  event: string;
+  aggregation?: string;
+  direction?: 'up' | 'down';
+}
+
 export interface CreateMultivariateOption {
   type: 'unicode';
   string_value: string;

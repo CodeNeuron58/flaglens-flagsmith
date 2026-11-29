@@ -4,7 +4,9 @@
 
 import type {
   CreateFeatureInput,
+  CreateMetricInput,
   Environment,
+  ExperimentMetric,
   Feature,
   FeatureState,
   FlagValue,
@@ -93,7 +95,25 @@ export class FlagsmithClient {
       .map(normaliseFeatureState);
   }
 
+  /** Experiment metrics of an environment. Fails with notFound when Experimentation is off. */
+  listMetrics(environmentKey: string): Promise<ExperimentMetric[]> {
+    return this.getAll<ExperimentMetric>(`/environments/${encodeURIComponent(environmentKey)}/experiment-metrics/`);
+  }
+
   // ---- writes ------------------------------------------------------------
+
+  /** Creates an experiment metric that counts `event` in one environment. */
+  createMetric(environmentKey: string, input: CreateMetricInput): Promise<ExperimentMetric> {
+    return this.request<ExperimentMetric>(`/environments/${encodeURIComponent(environmentKey)}/experiment-metrics/`, {
+      method: 'POST',
+      body: JSON.stringify({
+        name: input.name,
+        aggregation: input.aggregation ?? 'occurrence',
+        direction: input.direction ?? 'up',
+        definition: { version: 1, event: input.event },
+      }),
+    });
+  }
 
   createFeature(projectId: number, input: CreateFeatureInput): Promise<Feature> {
     return this.request<Feature>(`/projects/${projectId}/features/`, {

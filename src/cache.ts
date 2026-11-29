@@ -3,7 +3,7 @@
 // Pure: no VS Code imports.
 
 import type { FlagsmithClient } from './api/client';
-import type { Environment, Feature, FeatureState, Project } from './api/types';
+import type { Environment, ExperimentMetric, Feature, FeatureState, Project } from './api/types';
 
 export type CacheStatus = 'disconnected' | 'loading' | 'ready' | 'error';
 
@@ -35,6 +35,8 @@ export class FlagCache {
   private featureByName = new Map<string, Feature>();
   /** envId -> featureId -> state */
   private states = new Map<number, Map<number, FeatureState>>();
+  /** envId -> experiment metrics; absent when Experimentation is off or unreachable. */
+  private metrics = new Map<number, ExperimentMetric[]>();
 
   /** Project to select on refresh; falls back to the first project. */
   preferredProjectId: number | undefined;
@@ -99,6 +101,7 @@ export class FlagCache {
       let environments: Environment[] = [];
       let features: Feature[] = [];
       const states = new Map<number, Map<number, FeatureState>>();
+      const metrics = new Map<number, ExperimentMetric[]>();
 
       if (project) {
         [environments, features] = await Promise.all([
@@ -109,6 +112,13 @@ export class FlagCache {
         await mapLimit(environments, STATE_FETCH_CONCURRENCY, async (env) => {
           const list = await client.listFeatureStates(env.api_key);
           states.set(env.id, new Map(list.map((s) => [s.feature, s])));
+          // Metrics are optional (Experimentation is a beta that servers may not enable),
+          // so a failure here never fails the refresh.
+          try {
+            metrics.set(env.id, await client.listMetrics(env.api_key));
+          } catch {
+            // leave this environment without metrics
+          }
         });
       }
 
@@ -119,6 +129,7 @@ export class FlagCache {
       this._features = [...features].sort((a, b) => a.name.localeCompare(b.name));
       this.featureByName = new Map(this._features.map((f) => [f.name, f]));
       this.states = states;
+      this.metrics = metrics;
       this._status = 'ready';
       this._lastError = undefined;
       this._lastUpdated = new Date();
@@ -209,6 +220,44 @@ export class FlagCache {
     this.emit();
   }
 
+  // ---- experiment metrics -------------------------------------------------
+
+  /** True when at least one environment returned metrics (Experimentation is on). */
+  get hasMetrics(): boolean {
+    for (const list of this.metrics.values()) if (list.length) return true;
+    return false;
+  }
+
+  metricsFor(environmentId: number): ExperimentMetric[] {
+    return this.metrics.get(environmentId) ?? [];
+  }
+
+  /** Every distinct event name any metric counts, in any environment. */
+  metricEvents(): string[] {
+    const events = new Set<string>();
+    for (const list of this.metrics.values()) {
+      for (const m of list) if (m.definition?.event) events.add(m.definition.event);
+    }
+    return [...events].sort();
+  }
+
+  /** Metrics (with their environment) that count `event`. */
+  metricsForEvent(event: string): { metric: ExperimentMetric; environment: Environment }[] {
+    const out: { metric: ExperimentMetric; environment: Environment }[] = [];
+    for (const environment of this._environments) {
+      for (const metric of this.metricsFor(environment.id)) {
+        if (metric.definition?.event === event) out.push({ metric, environment });
+      }
+    }
+    return out;
+  }
+
+  /** Adds a metric created through the API so warnings update before the next refresh. */
+  addMetric(environmentId: number, metric: ExperimentMetric): void {
+    this.metrics.set(environmentId, [...this.metricsFor(environmentId), metric]);
+    this.emit();
+  }
+
   // ---- internals ---------------------------------------------------------
 
   private clearData(): void {
@@ -218,6 +267,7 @@ export class FlagCache {
     this._features = [];
     this.featureByName = new Map();
     this.states = new Map();
+    this.metrics = new Map();
   }
 
   private emit(): void {

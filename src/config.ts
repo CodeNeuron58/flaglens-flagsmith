@@ -19,6 +19,8 @@ export interface FlagLensSettings {
   codeLensEnabled: boolean;
   /** Hides and blocks every action that changes Flagsmith. */
   readOnly: boolean;
+  /** Check trackEvent names against experiment metrics. */
+  eventDiagnosticsEnabled: boolean;
 }
 
 export const DEFAULT_LANGUAGES = [
@@ -46,6 +48,7 @@ export function getSettings(): FlagLensSettings {
     requireFlagsmithReference: c.get<boolean>('diagnostics.requireFlagsmithReference', true),
     codeLensEnabled: c.get<boolean>('codeLens.enabled', true),
     readOnly: c.get<boolean>('readOnly', false),
+    eventDiagnosticsEnabled: c.get<boolean>('events.diagnostics', true),
   };
 }
 

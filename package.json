@@ -171,6 +171,12 @@
         "title": "Wrap as A/B Test…",
         "category": "FlagLens",
         "icon": "$(beaker)"
+      },
+      {
+        "command": "flaglens.createMetric",
+        "title": "Create Experiment Metric…",
+        "category": "FlagLens",
+        "icon": "$(graph)"
       }
     ],
     "keybindings": [
@@ -310,6 +316,10 @@
         {
           "command": "flaglens.wrapAsExperiment",
           "when": "!config.flaglens.readOnly"
+        },
+        {
+          "command": "flaglens.createMetric",
+          "when": "flaglens.connected && !config.flaglens.readOnly"
         }
       ]
     },
@@ -458,6 +468,12 @@
           "default": true,
           "markdownDescription": "Show a summary such as `on in dev · off in prod` above each flag check.",
           "order": 9
+        },
+        "flaglens.events.diagnostics": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Check `trackEvent('…')` names against your Flagsmith experiment metrics. Metric events are case-sensitive, so `trackEvent('Purchase')` never counts for a metric on `purchase`. Only active when the project has metrics.",
+          "order": 11
         }
       }
     }
