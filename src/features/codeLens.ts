@@ -21,7 +21,9 @@ export class FlagCodeLensProvider implements vscode.CodeLensProvider, vscode.Dis
       session.cache.onDidChange(fire),
       index.onDidChange(fire),
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration('flaglens.codeLens') || e.affectsConfiguration('flaglens.diagnostics')) fire();
+        if (e.affectsConfiguration('flaglens.codeLens') ||
+          e.affectsConfiguration('flaglens.diagnostics') ||
+          e.affectsConfiguration('flaglens.readOnly')) fire();
       }),
     );
   }
@@ -31,6 +33,7 @@ export class FlagCodeLensProvider implements vscode.CodeLensProvider, vscode.Dis
     const settings = getSettings();
     if (!settings.codeLensEnabled || !cache.hasData || !cache.project) return [];
     const showUnknown = !settings.requireFlagsmithReference || this.index.mentionsFlagsmith(doc);
+    const { readOnly } = settings;
 
     const lenses: vscode.CodeLens[] = [];
     const seen = new Set<string>();
@@ -43,7 +46,7 @@ export class FlagCodeLensProvider implements vscode.CodeLensProvider, vscode.Dis
       const lensRange = new vscode.Range(line, 0, line, 0);
       const feature = cache.getFeature(ref.key);
       if (!feature) {
-        if (!showUnknown) continue;
+        if (!showUnknown || readOnly) continue;
         lenses.push(
           new vscode.CodeLens(lensRange, {
             title: `$(warning) ${ref.key}: not in Flagsmith (create)`,
@@ -63,8 +66,8 @@ export class FlagCodeLensProvider implements vscode.CodeLensProvider, vscode.Dis
       lenses.push(
         new vscode.CodeLens(lensRange, {
           title: `$(flag) ${feature.name}: ${summary}`,
-          tooltip: 'Click to toggle this flag in an environment',
-          command: 'flaglens.toggleFlag',
+          tooltip: readOnly ? 'FlagLens is read-only (flaglens.readOnly)' : 'Click to toggle this flag in an environment',
+          command: readOnly ? '' : 'flaglens.toggleFlag',
           arguments: [feature.name],
         }),
       );

@@ -1,7 +1,7 @@
 // Entry point: builds the session and registers every view, provider and command.
 
 import * as vscode from 'vscode';
-import { Credentials } from './config';
+import { Credentials, getSettings } from './config';
 import { createFlag } from './features/createFlag';
 import { FlagDiagnostics } from './features/diagnostics';
 import { ALL_DOCUMENTS, FlagIndex } from './features/flagIndex';
@@ -53,10 +53,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<FlagLe
     vscode.languages.registerCodeLensProvider(ALL_DOCUMENTS, codeLens),
     session.cache.onDidChange(updateTreeDescription),
 
-    vscode.commands.registerCommand('flaglens.toggleFlag', (arg?: unknown, env?: unknown) =>
+    vscode.commands.registerCommand('flaglens.toggleFlag', writeAction((arg?: unknown, env?: unknown) =>
       toggleFlag(session, index, arg, env),
-    ),
-    vscode.commands.registerCommand('flaglens.wrapSelection', () => wrapSelectionInFlag(session, context)),
+    )),
+    vscode.commands.registerCommand('flaglens.wrapSelection', writeAction(() => wrapSelectionInFlag(session, context))),
 
     vscode.commands.registerCommand('flaglens.connect', () => session.connect()),
     vscode.commands.registerCommand('flaglens.signOut', () => session.signOut()),
@@ -64,9 +64,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<FlagLe
     vscode.commands.registerCommand('flaglens.selectEnvironment', () => session.selectEnvironment()),
     vscode.commands.registerCommand('flaglens.selectProject', () => session.selectProject()),
     vscode.commands.registerCommand('flaglens.showOutput', () => log.show()),
-    vscode.commands.registerCommand('flaglens.createFlag', (name?: unknown) =>
+    vscode.commands.registerCommand('flaglens.createFlag', writeAction((name?: unknown) =>
       createFlag(session, typeof name === 'string' ? name : undefined),
-    ),
+    )),
     vscode.commands.registerCommand('flaglens.copyFlagName', async (node?: FlagNode) => {
       if (node?.kind !== 'flag') return;
       await vscode.env.clipboard.writeText(node.feature.name);
@@ -87,6 +87,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<FlagLe
   updateTreeDescription();
 
   return context.extensionMode === vscode.ExtensionMode.Test ? { session } : undefined;
+}
+
+/** Blocks a command that changes Flagsmith while `flaglens.readOnly` is on. */
+function writeAction<A extends unknown[]>(run: (...args: A) => unknown): (...args: A) => unknown {
+  return (...args: A) => {
+    if (!getSettings().readOnly) return run(...args);
+    void vscode.window
+      .showInformationMessage(
+        'FlagLens is read-only, so it won\'t change Flagsmith. Turn off "flaglens.readOnly" to allow it.',
+        'Open Setting',
+      )
+      .then((choice) => {
+        if (choice) void vscode.commands.executeCommand('workbench.action.openSettings', 'flaglens.readOnly');
+      });
+    return undefined;
+  };
 }
 
 export function deactivate(): void {}

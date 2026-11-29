@@ -119,12 +119,13 @@ Stop the server with `docker compose -f demo/docker-compose.yml down` (add `-v` 
 | `flaglens.dashboardUrl` | `""` | Dashboard URL for links. Empty = derived from the server URL. |
 | `flaglens.refreshIntervalSeconds` | `60` | Auto-refresh interval; `0` turns it off. |
 | `flaglens.productionEnvironmentPattern` | `prod\|live` | Regex for environments that need a second confirmation to toggle. |
-| `flaglens.languages` | JS, JSX, TS, TSX, Python | Language IDs to scan. |
+| `flaglens.languages` | JS, JSX, TS, TSX, Python, Go, Java | Language IDs to scan. |
 | `flaglens.detection.useDefaultPatterns` | `true` | Detect the standard SDK calls. |
 | `flaglens.detection.customPatterns` | `[]` | Extra regexes for in-house wrappers. |
 | `flaglens.diagnostics.enabled` | `true` | Warn about unknown flag keys. |
 | `flaglens.diagnostics.requireFlagsmithReference` | `true` | Only warn in files that mention `flagsmith`. |
 | `flaglens.codeLens.enabled` | `true` | Show the state summary above flag checks. |
+| `flaglens.readOnly` | `false` | Look, don't touch: hides and blocks toggle, create and wrap. |
 
 ## Supported SDK calls
 
@@ -167,7 +168,14 @@ list contents in a group named `list` (each quoted string inside becomes a key).
   your user settings only, and in Restricted Mode (an untrusted folder) FlagLens ignores
   the workspace's `serverUrl`, `dashboardUrl` and `detection.customPatterns`.
 
-Use a dedicated API key for FlagLens and revoke it in the dashboard when you no longer need it.
+- Want to look without being able to change anything? Turn on **`flaglens.readOnly`**: hovers,
+  warnings and the sidebar keep working, and every action that writes to Flagsmith is hidden
+  and blocked.
+
+FlagLens needs an **Organisation API key**, which can change anything in that organisation.
+Create a dedicated key just for FlagLens (Organisation Settings → API Keys), preferably in an
+organisation that holds only the projects you work on, and revoke it when you no longer need
+it. Never paste it into a screenshot, a video or an issue.
 
 ## Known limitations
 

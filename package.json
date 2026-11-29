@@ -161,7 +161,7 @@
       "view/title": [
         {
           "command": "flaglens.createFlag",
-          "when": "view == flaglens.flags && flaglens.connected",
+          "when": "view == flaglens.flags && flaglens.connected && !config.flaglens.readOnly",
           "group": "navigation@1"
         },
         {
@@ -193,19 +193,19 @@
       "editor/context": [
         {
           "command": "flaglens.wrapSelection",
-          "when": "editorHasSelection && !editorReadonly && resourceLangId =~ /^(javascript|typescript|javascriptreact|typescriptreact|python)$/",
+          "when": "editorHasSelection && !editorReadonly && resourceLangId =~ /^(javascript|typescript|javascriptreact|typescriptreact|python)$/ && !config.flaglens.readOnly",
           "group": "1_modification@9"
         }
       ],
       "view/item/context": [
         {
           "command": "flaglens.toggleFlag",
-          "when": "view == flaglens.flags && viewItem =~ /^flag/",
+          "when": "view == flaglens.flags && viewItem =~ /^flag/ && !config.flaglens.readOnly",
           "group": "inline@1"
         },
         {
           "command": "flaglens.toggleFlag",
-          "when": "view == flaglens.flags && viewItem =~ /^flag/",
+          "when": "view == flaglens.flags && viewItem =~ /^flag/ && !config.flaglens.readOnly",
           "group": "0_toggle"
         },
         {
@@ -232,6 +232,18 @@
         {
           "command": "flaglens.signOut",
           "when": "flaglens.connected"
+        },
+        {
+          "command": "flaglens.toggleFlag",
+          "when": "!config.flaglens.readOnly"
+        },
+        {
+          "command": "flaglens.createFlag",
+          "when": "!config.flaglens.readOnly"
+        },
+        {
+          "command": "flaglens.wrapSelection",
+          "when": "!config.flaglens.readOnly"
         },
         {
           "command": "flaglens.selectEnvironment",
@@ -315,6 +327,12 @@
           "default": true,
           "markdownDescription": "Only warn in files that mention `flagsmith` (an import, client or hook). Avoids false warnings from unrelated `getValue('…')` calls.",
           "order": 8
+        },
+        "flaglens.readOnly": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Look, don't touch: hides and blocks every action that changes Flagsmith (toggle, create, wrap). Hovers, warnings and the sidebar still work.",
+          "order": 10
         },
         "flaglens.codeLens.enabled": {
           "type": "boolean",

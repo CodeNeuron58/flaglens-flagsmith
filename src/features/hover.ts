@@ -3,6 +3,7 @@
 
 import * as vscode from 'vscode';
 import type { Feature } from '../api/types';
+import { getSettings } from '../config';
 import { formatSplit, formatValue, multivariateSplit } from '../format';
 import { suggest } from '../fuzzy';
 import type { Session } from '../session';
@@ -73,7 +74,7 @@ function unknownFlag(md: vscode.MarkdownString, session: Session, key: string): 
   if (suggestions.length) {
     md.appendMarkdown(`Did you mean ${suggestions.map((s) => `\`${s}\``).join(', ')}?\n\n`);
   }
-  if (cache.project) {
+  if (cache.project && !getSettings().readOnly) {
     md.appendMarkdown(`[$(add) Create \`${key}\` in Flagsmith](${commandLink('flaglens.createFlag', [key])})`);
   }
 }
@@ -82,6 +83,7 @@ function knownFlag(md: vscode.MarkdownString, session: Session, feature: Feature
   const { cache } = session;
   const rows = cache.statesForFeature(feature.id);
   const isMultivariate = (feature.multivariate_options?.length ?? 0) > 0;
+  const { readOnly } = getSettings();
 
   md.appendMarkdown(`$(flag) **\`${feature.name}\`**`);
   md.appendMarkdown(` · ${escapeMd(cache.project?.name ?? '')}${isMultivariate ? ' · multivariate' : ''}\n\n`);
@@ -95,7 +97,7 @@ function knownFlag(md: vscode.MarkdownString, session: Session, feature: Feature
       const stateCell = !state ? '—' : state.enabled ? '$(pass-filled) **on**' : '$(circle-large-outline) off';
       const value = formatValue(state?.feature_state_value, 48);
       const valueCell = value ? `\`${tableSafe(value)}\`` : '';
-      const toggle = state
+      const toggle = state && !readOnly
         ? `[${state.enabled ? 'Turn off' : 'Turn on'}](${commandLink('flaglens.toggleFlag', [feature.name, environment.id])})`
         : '';
       md.appendMarkdown(`| ${tableSafe(escapeMd(environment.name))} | ${stateCell} | ${valueCell} | ${toggle} |\n`);

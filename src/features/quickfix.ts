@@ -1,6 +1,7 @@
 // Quick fixes for unknown flag keys: "Change to '<closest flag>'" and "Create flag in Flagsmith".
 
 import * as vscode from 'vscode';
+import { getSettings } from '../config';
 import { suggest } from '../fuzzy';
 import type { Session } from '../session';
 import { DIAGNOSTIC_SOURCE, UNKNOWN_FLAG_CODE } from './diagnostics';
@@ -32,6 +33,7 @@ export class FlagQuickFixProvider implements vscode.CodeActionProvider {
         actions.push(fix);
       });
 
+      if (getSettings().readOnly) continue;
       const create = new vscode.CodeAction(`Create flag '${key}' in Flagsmith`, vscode.CodeActionKind.QuickFix);
       create.command = { command: 'flaglens.createFlag', title: 'Create flag', arguments: [key] };
       create.diagnostics = [diagnostic];

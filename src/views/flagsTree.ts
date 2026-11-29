@@ -2,6 +2,7 @@
 
 import * as vscode from 'vscode';
 import type { Environment, Feature, FeatureState, Project } from '../api/types';
+import { getSettings } from '../config';
 import { formatValue } from '../format';
 import type { Session } from '../session';
 
@@ -21,6 +22,9 @@ export class FlagsTreeProvider implements vscode.TreeDataProvider<FlagNode>, vsc
       this.emitter,
       session.cache.onDidChange(() => this.emitter.fire(undefined)),
       session.onDidChangeEnvironment(() => this.emitter.fire(undefined)),
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration('flaglens.readOnly')) this.emitter.fire(undefined);
+      }),
     );
   }
 
@@ -71,9 +75,9 @@ export class FlagsTreeProvider implements vscode.TreeDataProvider<FlagNode>, vsc
           return [
             {
               kind: 'message',
-              label: 'No flags yet: create one',
-              icon: 'add',
-              command: { command: 'flaglens.createFlag', title: 'Create Flag' },
+              label: getSettings().readOnly ? 'No flags yet' : 'No flags yet: create one',
+              icon: getSettings().readOnly ? 'info' : 'add',
+              command: getSettings().readOnly ? undefined : { command: 'flaglens.createFlag', title: 'Create Flag' },
             },
           ];
         }
