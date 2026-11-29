@@ -14,8 +14,8 @@
           "message": 1
         },
         "background": {
-          "activeBegin": "^\\[watch\\] build started",
-          "activeEnd": "^\\[watch\\] build finished"
+          "beginsPattern": "^\\[watch\\] build started",
+          "endsPattern": "^\\[watch\\] build finished"
         }
       }
     }
