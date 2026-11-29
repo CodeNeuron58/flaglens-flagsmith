@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { abTemplatesFor, wrapAb } from '../../src/features/abTemplates';
 import { templatesFor, wrapLines } from '../../src/features/wrapTemplates';
 import { cleanUpAt, matchBracket, type CleanupLanguage, type KeepSide } from '../../src/lifecycle/cleanup';
 
@@ -124,4 +125,49 @@ describe('cleanUpAt: refuses shapes it cannot handle safely', () => {
       'brace',
       /more than check/,
     ));
+});
+
+describe('cleanUpAt: A/B value checks (round trips with Wrap as A/B Test)', () => {
+  const abT = (lang: string, id: string) => abTemplatesFor(lang).find((t) => t.id === id)!;
+  const keepValue = (text: string, key: string, value: string, lang: CleanupLanguage) => clean(text, key, { value }, lang);
+
+  const control = ['    pay();', '    track("x");'].join('\n');
+  const variant = ['    payV2();'].join('\n');
+  for (const [lang, id, cleanLang] of [
+    ['javascript', 'ab-js-client', 'brace'],
+    ['typescript', 'ab-js-server', 'brace'],
+    ['typescriptreact', 'ab-jsx', 'jsx'],
+  ] as const) {
+    const file = `function f() {\n${wrapAb(control, variant, 'btn_test', 'green', abT(lang, id), '  ')}\n}\n`;
+    it(`${id}: keeping the variant leaves version B`, () => {
+      expect(keepValue(file, 'btn_test', 'green', cleanLang)).toBe(`function f() {\n${variant}\n}\n`);
+    });
+    it(`${id}: keeping the control leaves version A`, () => {
+      expect(keepValue(file, 'btn_test', 'control', cleanLang)).toBe(`function f() {\n${control}\n}\n`);
+    });
+  }
+
+  it('ab-python: keeps the chosen version', () => {
+    const file = `def f():\n${wrapAb('    pay()', '    pay_v2()', 'btn_test', 'green', abT('python', 'ab-python'), '    ')}\n    done()\n`;
+    expect(keepValue(file, 'btn_test', 'green', 'python')).toBe('def f():\n    pay_v2()\n    done()\n');
+    expect(keepValue(file, 'btn_test', 'blue', 'python')).toBe('def f():\n    pay()\n    done()\n');
+  });
+
+  it('handles plain getFeatureValue / getValue comparisons and !==', () => {
+    const file = "if (flags.getFeatureValue('color') !== 'green') {\n  old();\n} else {\n  shiny();\n}\n";
+    expect(keepValue(file, 'color', 'green', 'brace')).toBe('shiny();\n');
+    expect(keepValue(file, 'color', 'blue', 'brace')).toBe('old();\n');
+    expect(keepValue("if (flagsmith.getValue('c') == \"x\") {\n  a();\n}\n", 'c', 'y', 'brace')).toBe('');
+  });
+
+  it('asks for the right kind of choice', () => {
+    expect(clean("if (flags.getFeatureValue('c') === 'v') {\n  a();\n}\n", 'c', 'on', 'brace')).toMatch(/A\/B check/);
+    expect(clean("if (flags.isFeatureEnabled('c')) {\n  a();\n}\n", 'c', { value: 'v' }, 'brace')).toMatch(/on\/off check/);
+  });
+
+  it('refuses value checks combined with other conditions', () => {
+    expect(clean("if (flags.getFeatureValue('c') === 'v' && x) {\n  a();\n}\n", 'c', { value: 'v' }, 'brace')).toMatch(
+      /more than check/,
+    );
+  });
 });

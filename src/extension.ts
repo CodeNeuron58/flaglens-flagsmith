@@ -82,7 +82,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<FlagLe
     vscode.commands.registerCommand('flaglens.wrapAsExperiment', writeAction(() => wrapAsExperiment(session, context))),
 
     vscode.commands.registerCommand('flaglens.findReferences', (arg?: unknown) => findReferences(session, index, refs, arg)),
-    vscode.commands.registerCommand('flaglens.cleanUpFlag', (arg?: unknown) => cleanUpFlag(session, index, refs, arg)),
+    vscode.commands.registerCommand('flaglens.cleanUpFlag', (arg?: unknown, keep?: unknown) =>
+      cleanUpFlag(session, index, refs, arg, keep),
+    ),
     vscode.commands.registerCommand('flaglens.showFlagHealth', () => showFlagHealth(session, refs)),
     vscode.commands.registerCommand('flaglens.connect', () => session.connect()),
     vscode.commands.registerCommand('flaglens.signOut', () => session.signOut()),

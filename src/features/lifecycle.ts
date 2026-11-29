@@ -146,11 +146,12 @@ export async function cleanUpFlag(
   index: FlagIndex,
   refs: WorkspaceReferences,
   arg?: unknown,
+  preset?: unknown,
 ): Promise<void> {
   const name = await resolveFlagName(session, index, arg, 'FlagLens: Clean up which flag?');
   if (!name) return;
   const feature = session.cache.getFeature(name);
-  const keep = await pickSide(session, name, feature);
+  const keep = isKeepSide(preset) ? preset : await pickSide(session, name, feature);
   if (!keep) return;
 
   await scanned(refs);
@@ -179,7 +180,7 @@ export async function cleanUpFlag(
   }
 
   const workspaceEdit = new vscode.WorkspaceEdit();
-  const label = `Clean up flag "${name}" (keep the ${keep === 'on' ? 'on' : 'off'} code)`;
+  const label = `Clean up flag "${name}" (keep ${describeKeep(keep)})`;
   for (const e of edits) {
     workspaceEdit.replace(e.uri, e.range, e.replacement, { label, needsConfirmation: true });
   }
@@ -204,7 +205,70 @@ export async function cleanUpFlag(
   if (feature) await offerArchive(session, feature, { unused: false });
 }
 
+function isKeepSide(value: unknown): value is KeepSide {
+  return value === 'on' || value === 'off' || (typeof value === 'object' && value !== null && typeof (value as { value?: unknown }).value === 'string');
+}
+
+function describeKeep(keep: KeepSide): string {
+  return typeof keep === 'object' ? `the code for "${keep.value}"` : `the ${keep} code`;
+}
+
+/** The value FlagLens' A/B checks compare against for the control (the flag's own value). */
+function controlValue(session: Session, feature: Feature): string {
+  const active = session.activeEnvironment;
+  const state = active ? session.cache.getState(feature.id, active.id) : undefined;
+  const value = state?.feature_state_value ?? feature.initial_value;
+  return value === null || value === undefined ? 'control' : String(value);
+}
+
 async function pickSide(session: Session, name: string, feature: Feature | undefined): Promise<KeepSide | undefined> {
+  const options = feature?.multivariate_options ?? [];
+  if (feature && options.length) return pickVariant(session, name, feature);
+  return pickOnOff(session, name, feature);
+}
+
+/** Multivariate flags: keep the control's code or one variation's (preselecting a rolled-out winner). */
+async function pickVariant(session: Session, name: string, feature: Feature): Promise<KeepSide | undefined> {
+  const { cache } = session;
+  const ended = cache
+    .experimentsForFeature(feature.id)
+    .find(({ experiment }) => experiment.status === 'completed') as
+    | { experiment: { rollout_decision?: string; rollout_variant?: number | null; name: string } }
+    | undefined;
+  const rolledOut = ended?.experiment.rollout_decision === 'variant' ? ended.experiment.rollout_variant : undefined;
+  type Item = vscode.QuickPickItem & { keep: KeepSide; first?: boolean };
+  const control = controlValue(session, feature);
+  const items: Item[] = [
+    ...(feature.multivariate_options ?? []).map((o) => {
+      const value = String(o.string_value ?? o.integer_value ?? o.boolean_value ?? o.key ?? '');
+      const winner = o.id === rolledOut;
+      return {
+        label: `${winner ? '$(star-full) ' : ''}Keep the code for "${value}"`,
+        description: winner ? `rolled out by "${ended!.experiment.name}"` : o.key ? `variation ${o.key}` : 'variation',
+        detail: 'A/B checks keep this variation\'s branch; the other branch and the check go.',
+        keep: { value },
+        first: winner,
+      };
+    }),
+    {
+      label: `Keep the code for the control ("${control}")`,
+      description: ended?.experiment.rollout_decision === 'control' ? `kept by "${ended.experiment.name}"` : 'version A',
+      detail: 'A/B checks keep the control branch.',
+      keep: { value: control },
+      first: ended?.experiment.rollout_decision === 'control',
+    },
+    { label: '$(pass-filled) Keep the code for ON', detail: 'For plain on/off checks of this flag.', keep: 'on' },
+    { label: '$(circle-large-outline) Keep the code for OFF', detail: 'For plain on/off checks of this flag.', keep: 'off' },
+  ];
+  items.sort((a, b) => Number(Boolean(b.first)) - Number(Boolean(a.first)));
+  const picked = await vscode.window.showQuickPick(items, {
+    title: `FlagLens: Clean up "${name}": which code should stay?`,
+    placeHolder: 'You will see a preview of every change before anything is applied',
+  });
+  return picked?.keep;
+}
+
+async function pickOnOff(session: Session, name: string, feature: Feature | undefined): Promise<KeepSide | undefined> {
   const states = feature ? session.cache.statesForFeature(feature.id) : [];
   const allOn = states.length > 0 && states.every((s) => s.state?.enabled);
   const allOff = states.every((s) => !s.state?.enabled);

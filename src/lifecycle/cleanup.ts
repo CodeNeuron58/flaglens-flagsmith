@@ -1,16 +1,25 @@
 // "Clean up flag": removes a flag check from code and keeps one side of it. Pure.
 //
-// Only a few shapes are supported, so a cleanup is always correct or refused, never guessed:
+// Only a few shapes are supported, so a cleanup is always correct or refused, never guessed.
 //
+// On/off checks (keep the "on" or the "off" code):
 //   JS / TS / Java:  if (flags.isFeatureEnabled('k')) { … } [else { … }]   (also hasFeature, and `!`)
 //   JSX:             {flagsmith.hasFeature('k') && ( … )}                  (the Wrap template)
 //   Python:          if flags.is_feature_enabled("k"):  …  [else: …]       (also `not`)
 //
-// These are exactly what FlagLens' own Wrap command writes, plus the plain if/else people
-// write by hand. Anything else (else-if chains, conditions combining several checks, code on
-// the same line as the braces) is refused with a reason.
+// A/B value checks (keep the code for one served value, e.g. the winning variation):
+//   JS / TS / Java:  if (flagsmith.getExperimentFlag('k')?.value === 'v') { … } else { … }
+//                    if ((await flagsmith.getExperimentFlag('k', id)).value === 'v') { … } …
+//                    if (flags.getFeatureValue('k') === 'v') { … }        (also !==, ==, !=)
+//   JSX:             {flagsmith.getExperimentFlag('k')?.value === 'v' ? ( … ) : ( … )}
+//   Python:          if flagsmith.get_experiment_flag("k", identifier=u).value == "v": … else: …
+//
+// These are what FlagLens' Wrap and Wrap as A/B Test write, plus the plain checks people write
+// by hand. Anything else (else-if chains, combined conditions, code on the brace lines) is
+// refused with a reason.
 
-export type KeepSide = 'on' | 'off';
+/** Keep the on/off side of a boolean check, or the code for one served value of an A/B check. */
+export type KeepSide = 'on' | 'off' | { value: string };
 
 export type CleanupResult =
   | { ok: true; start: number; end: number; replacement: string }
@@ -59,19 +68,78 @@ export function cleanUpAt(
 const NOT_THIS_SHAPE = 'not-this-shape';
 const UNSUPPORTED =
   "This check isn't a shape FlagLens can safely remove. Supported: if (flag check) { … } else { … }, " +
-  'the JSX {flag check && ( … )} block, and Python if/else.';
-
-const BOOL_CALLS = 'hasFeature|isFeatureEnabled|is_feature_enabled';
+  'the JSX {check && ( … )} and {check ? ( … ) : ( … )} blocks, and Python if/else.';
+const TOO_COMPLEX = 'The condition does more than check this one flag, so FlagLens leaves it to you.';
 
 function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** `obj.hasFeature('key')`, optionally negated with `!` (JS) — the whole expression. */
-function jsConditionRe(key: string): RegExp {
+const JS_ID = '[A-Za-z_$][\\w$]*';
+const JS_CHAIN = `${JS_ID}(?:\\s*\\??\\.\\s*${JS_ID})*`;
+
+/** `obj.hasFeature('key')`, optionally negated with `!` (JS), as the whole condition. */
+function jsBoolRe(key: string): RegExp {
   return new RegExp(
-    `^(!\\s*)?[A-Za-z_$][\\w$]*(?:\\s*\\??\\.\\s*[A-Za-z_$][\\w$]*)*\\s*\\??\\.\\s*(?:${BOOL_CALLS})\\s*\\(\\s*(["'\`])${escapeRegex(key)}\\2\\s*\\)$`,
+    `^(!\\s*)?${JS_CHAIN}\\s*\\??\\.\\s*(?:hasFeature|isFeatureEnabled)\\s*\\(\\s*(["'\`])${escapeRegex(key)}\\2\\s*\\)$`,
   );
+}
+
+function pyBoolRe(key: string): RegExp {
+  return new RegExp(`^(not\\s+)?[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*\\.is_feature_enabled\\(\\s*(["'])${escapeRegex(key)}\\2\\s*\\)$`);
+}
+
+type Decision = { takeBody: boolean } | { reason: string };
+
+/**
+ * Which branch survives: the body (condition true) or the else branch.
+ * Boolean checks need keep 'on' / 'off'; value checks need keep { value }.
+ */
+function decide(cond: string, key: string, keep: KeepSide, language: CleanupLanguage): Decision {
+  const bool = (language === 'python' ? pyBoolRe(key) : jsBoolRe(key)).exec(cond);
+  if (bool) {
+    if (typeof keep === 'object') {
+      return { reason: 'This is an on/off check, not an A/B check: choose to keep the "on" or the "off" code.' };
+    }
+    return { takeBody: (keep === 'on') !== Boolean(bool[1]) };
+  }
+  const value = valueCondition(cond, key, language);
+  if (value) {
+    if (typeof keep !== 'object') {
+      return { reason: 'This is an A/B check on the flag\'s value: choose which variation to keep.' };
+    }
+    return { takeBody: (keep.value === value.value) !== value.negated };
+  }
+  return { reason: TOO_COMPLEX };
+}
+
+/** `<value read of key> === 'v'` (or !==, ==, !=), as the whole condition. */
+export function valueCondition(
+  cond: string,
+  key: string,
+  language: CleanupLanguage,
+): { value: string; negated: boolean } | undefined {
+  const read =
+    language === 'python'
+      ? `[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*\\.(?:get_experiment_flag|get_feature_value)\\(\\s*(["'])${escapeRegex(key)}\\1(?:\\s*,[^()]*)?\\s*\\)(?:\\.value)?`
+      : jsValueRead(key);
+  const re = new RegExp(`^(?:${read})\\s*(===|==|!==|!=)\\s*(["'\`])([^"'\`]*)\\${language === 'python' ? 3 : 4}$`);
+  const m = re.exec(cond);
+  if (!m) return undefined;
+  const op = language === 'python' ? m[2] : m[3];
+  const value = language === 'python' ? m[4] : m[5];
+  return { value, negated: op.startsWith('!') };
+}
+
+/**
+ * JS value read with exactly two capture groups before the comparison: the key's quote in
+ * the `await` alternative (1) and in the plain alternative (2).
+ */
+function jsValueRead(key: string): string {
+  const k = escapeRegex(key);
+  const callWith = (g: number) =>
+    `${JS_CHAIN}\\s*\\??\\.\\s*(?:getExperimentFlag|getValue|getFeatureValue)\\s*\\(\\s*(["'\`])${k}\\${g}(?:\\s*,[^()]*)?\\s*\\)`;
+  return `\\(\\s*await\\s+${callWith(1)}\\s*\\)\\s*\\.\\s*value|${callWith(2)}(?:\\s*\\??\\.\\s*value)?`;
 }
 
 // ---- line helpers ----------------------------------------------------------
@@ -111,6 +179,13 @@ function trimBlankEdges(lines: string[]): string[] {
   while (a < b && !lines[a].trim()) a++;
   while (b > a && !lines[b - 1].trim()) b--;
   return lines.slice(a, b);
+}
+
+/** Drops a wrapping `<>` … `</>` fragment, as the Wrap templates write it. */
+function unwrapFragment(lines: string[]): string[] {
+  const body = trimBlankEdges(lines);
+  if (body.length >= 2 && body[0].trim() === '<>' && body[body.length - 1].trim() === '</>') return body.slice(1, -1);
+  return body;
 }
 
 // ---- JS / TS / Java brace matching --------------------------------------
@@ -176,7 +251,7 @@ function skipSpace(text: string, i: number): number {
 }
 
 /** The lines strictly inside a `{ … }` block; refuses code on the brace lines. */
-function blockLines(text: string, open: number, close: number, eol: string): string[] | undefined {
+function blockLines(text: string, open: number, close: number): string[] | undefined {
   const inner = text.slice(open + 1, close);
   const lines = inner.split(/\r?\n/);
   if (lines.length === 1) {
@@ -184,7 +259,6 @@ function blockLines(text: string, open: number, close: number, eol: string): str
     return inner.trim() ? [inner.trim()] : [];
   }
   if (lines[0].trim() || lines[lines.length - 1].trim()) return undefined;
-  void eol;
   return lines.slice(1, -1);
 }
 
@@ -198,12 +272,8 @@ function cleanBraceIf(text: string, keyOffset: number, key: string, keep: KeepSi
   const condOpen = lineStart + head[0].length - 1;
   const condClose = matchBracket(text, condOpen);
   if (condClose < 0 || keyOffset < condOpen || keyOffset > condClose) return { ok: false, reason: NOT_THIS_SHAPE };
-  const cond = text.slice(condOpen + 1, condClose).trim();
-  const condMatch = jsConditionRe(key).exec(cond);
-  if (!condMatch) {
-    return { ok: false, reason: 'The if condition does more than check this one flag, so FlagLens leaves it to you.' };
-  }
-  const negated = Boolean(condMatch[1]);
+  const decision = decide(text.slice(condOpen + 1, condClose).trim(), key, keep, 'brace');
+  if ('reason' in decision) return { ok: false, reason: decision.reason };
 
   const bodyOpen = skipSpace(text, condClose + 1);
   if (text[bodyOpen] !== '{') return { ok: false, reason: 'The if has no { … } block.' };
@@ -221,19 +291,18 @@ function cleanBraceIf(text: string, keyOffset: number, key: string, keep: KeepSi
     if (text[elseOpen] !== '{') return { ok: false, reason: 'The else has no { … } block.' };
     const elseClose = matchBracket(text, elseOpen);
     if (elseClose < 0) return { ok: false, reason: 'Unbalanced braces in the else block.' };
-    const lines = blockLines(text, elseOpen, elseClose, eol);
+    const lines = blockLines(text, elseOpen, elseClose);
     if (!lines) return { ok: false, reason: 'Code shares a line with the else braces.' };
     elseLines = lines;
     end = elseClose;
   }
-  const bodyLines = blockLines(text, bodyOpen, bodyClose, eol);
+  const bodyLines = blockLines(text, bodyOpen, bodyClose);
   if (!bodyLines) return { ok: false, reason: 'Code shares a line with the if braces.' };
 
   const stmtEnd = swallowRestOfLine(text, end + 1);
   if (stmtEnd === undefined) return { ok: false, reason: 'Code follows the closing brace on the same line.' };
 
-  const keepBody = (keep === 'on') !== negated;
-  const kept = reindent(keepBody ? bodyLines : elseLines, indent);
+  const kept = reindent(decision.takeBody ? bodyLines : elseLines, indent);
   return { ok: true, start: lineStart, end: stmtEnd, replacement: joinLines(kept, eol, stmtEnd, text) };
 }
 
@@ -244,36 +313,50 @@ function joinLines(lines: string[], eol: string, end: number, text: string): str
   return lines.join(eol) + (hadBreak ? eol : '');
 }
 
-// ---- JSX: {flagsmith.hasFeature('k') && ( … )} ---------------------------
+// ---- JSX: {check && ( … )} and {check ? ( … ) : ( … )} ----------------------
+
+/** Lines inside a `( … )` group, refusing code on the paren lines. */
+function parenLines(text: string, open: number, close: number): string[] | undefined {
+  const inner = text.slice(open + 1, close).split(/\r?\n/);
+  if (inner.length < 2 || inner[0].trim() || inner[inner.length - 1].trim()) return undefined;
+  return inner.slice(1, -1);
+}
 
 function cleanJsx(text: string, keyOffset: number, key: string, keep: KeepSide, eol: string): CleanupResult {
   const lineStart = lineStartOf(text, keyOffset);
   const line = text.slice(lineStart, lineEndOf(text, keyOffset)).replace(/\r$/, '');
-  const m = /^([ \t]*)\{\s*(.+?)\s*&&\s*\(\s*$/.exec(line);
+  const m = /^([ \t]*)\{\s*(.+?)\s*(&&|\?)\s*\(\s*$/.exec(line);
   if (!m) return { ok: false, reason: NOT_THIS_SHAPE };
-  const condMatch = jsConditionRe(key).exec(m[2]);
-  if (!condMatch) {
-    return { ok: false, reason: 'The JSX condition does more than check this one flag, so FlagLens leaves it to you.' };
-  }
-  const negated = Boolean(condMatch[1]);
-  const parenOpen = text.lastIndexOf('(', lineStart + line.length);
-  const parenClose = matchBracket(text, parenOpen);
-  if (parenClose < 0) return { ok: false, reason: 'Unbalanced parentheses in the JSX block.' };
-  const braceClose = skipSpace(text, parenClose + 1);
-  if (text[braceClose] !== '}') return { ok: false, reason: 'The JSX block does not end with )}.' };
-  const stmtEnd = swallowRestOfLine(text, braceClose + 1);
-  if (stmtEnd === undefined) return { ok: false, reason: 'Code follows )} on the same line.' };
+  const decision = decide(m[2], key, keep, 'jsx');
+  if ('reason' in decision) return { ok: false, reason: decision.reason };
 
-  const inner = text.slice(parenOpen + 1, parenClose).split(/\r?\n/);
-  if (inner[0].trim() || inner[inner.length - 1].trim()) {
-    return { ok: false, reason: 'Code shares a line with the JSX parentheses.' };
+  const firstOpen = lineStart + line.lastIndexOf('(');
+  const firstClose = matchBracket(text, firstOpen);
+  if (firstClose < 0) return { ok: false, reason: 'Unbalanced parentheses in the JSX block.' };
+  const first = parenLines(text, firstOpen, firstClose);
+  if (!first) return { ok: false, reason: 'Code shares a line with the JSX parentheses.' };
+
+  let second: string[] = [];
+  let close = firstClose;
+  if (m[3] === '?') {
+    const colon = skipSpace(text, firstClose + 1);
+    if (text[colon] !== ':') return { ok: false, reason: 'The JSX ternary has no : ( … ) part.' };
+    const secondOpen = skipSpace(text, colon + 1);
+    if (text[secondOpen] !== '(') return { ok: false, reason: 'The JSX ternary\'s else part isn\'t a ( … ) block.' };
+    const secondClose = matchBracket(text, secondOpen);
+    if (secondClose < 0) return { ok: false, reason: 'Unbalanced parentheses in the JSX ternary.' };
+    const lines = parenLines(text, secondOpen, secondClose);
+    if (!lines) return { ok: false, reason: 'Code shares a line with the JSX parentheses.' };
+    second = lines;
+    close = secondClose;
   }
-  let body = trimBlankEdges(inner.slice(1, -1));
-  if (body.length >= 2 && body[0].trim() === '<>' && body[body.length - 1].trim() === '</>') {
-    body = body.slice(1, -1);
-  }
-  const keepBody = (keep === 'on') !== negated;
-  const kept = keepBody ? reindent(body, m[1]) : [];
+  const braceClose = skipSpace(text, close + 1);
+  if (text[braceClose] !== '}') return { ok: false, reason: 'The JSX block does not end with }.' };
+  const stmtEnd = swallowRestOfLine(text, braceClose + 1);
+  if (stmtEnd === undefined) return { ok: false, reason: 'Code follows the JSX block on the same line.' };
+
+  const keptRaw = decision.takeBody ? first : second;
+  const kept = reindent(unwrapFragment(keptRaw), m[1]);
   return { ok: true, start: lineStart, end: stmtEnd, replacement: joinLines(kept, eol, stmtEnd, text) };
 }
 
@@ -284,16 +367,11 @@ function cleanPython(text: string, keyOffset: number, key: string, keep: KeepSid
   // Line index of the reference.
   const lineIndex = text.slice(0, keyOffset).split(/\r?\n/).length - 1;
   const line = lines[lineIndex];
-  const head = /^([ \t]*)(el)?if\s+(not\s+)?(.+?)\s*:\s*(#.*)?$/.exec(line);
+  const head = /^([ \t]*)(el)?if\s+(.+?)\s*:\s*(#.*)?$/.exec(line);
   if (!head) return { ok: false, reason: UNSUPPORTED };
   if (head[2]) return { ok: false, reason: 'This check is an elif, which FlagLens leaves to you.' };
-  const call = new RegExp(
-    `^[A-Za-z_][\\w]*(?:\\.[A-Za-z_][\\w]*)*\\.is_feature_enabled\\(\\s*(["'])${escapeRegex(key)}\\1\\s*\\)$`,
-  );
-  if (!call.test(head[4])) {
-    return { ok: false, reason: 'The if condition does more than check this one flag, so FlagLens leaves it to you.' };
-  }
-  const negated = Boolean(head[3]);
+  const decision = decide(head[3], key, keep, 'python');
+  if ('reason' in decision) return { ok: false, reason: decision.reason };
   const indent = head[1];
 
   const block = (from: number): { lines: string[]; next: number } => {
@@ -319,8 +397,7 @@ function cleanPython(text: string, keyOffset: number, key: string, keep: KeepSid
     lastLine = elseBlock.next;
   }
 
-  const keepBody = (keep === 'on') !== negated;
-  let kept = reindent(keepBody ? body.lines : elseLines, indent);
+  let kept = reindent(decision.takeBody ? body.lines : elseLines, indent);
   if (kept.length === 1 && kept[0].trim() === 'pass') kept = [];
 
   const offsets = lineOffsets(text);

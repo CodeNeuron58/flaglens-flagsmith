@@ -285,6 +285,19 @@ export async function rollOutWinner(
   }
   store.forget(experiment.id);
   session.log.appendLine(`Ended experiment "${experiment.name}" in ${environment.name}: serving ${what}.`);
-  vscode.window.showInformationMessage(`FlagLens: "${experiment.name}" ended. "${feature.name}" now serves ${what} in ${environment.name}.`);
   await session.refresh({ silent: true });
+  // The experiment is over, so its A/B checks can go: keep the code for what's now served.
+  const servedValue =
+    picked.decision === 'variant'
+      ? String(options.find((o) => o.id === picked.optionId)?.string_value ?? '')
+      : picked.decision === 'control'
+        ? String((experiment as { experiment_rollout?: { feature_state_value?: { value?: string } } }).experiment_rollout?.feature_state_value?.value ?? 'control')
+        : undefined;
+  const choice = await vscode.window.showInformationMessage(
+    `FlagLens: "${experiment.name}" ended. "${feature.name}" now serves ${what} in ${environment.name}.`,
+    ...(servedValue ? ['Clean Up the Code…'] : []),
+  );
+  if (choice && servedValue) {
+    await vscode.commands.executeCommand('flaglens.cleanUpFlag', feature.name, { value: servedValue });
+  }
 }
