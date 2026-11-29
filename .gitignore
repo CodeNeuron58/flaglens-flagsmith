@@ -26,3 +26,6 @@ demo/.flaglens-demo.env
 .DS_Store
 Thumbs.db
 *.log
+
+# Demo video takes (test/demo/runDemo.cjs)
+.demo-out/
