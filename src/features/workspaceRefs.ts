@@ -27,6 +27,8 @@ export class WorkspaceReferences implements vscode.Disposable {
   private scanning: Promise<void> | undefined;
   private rescanTimer: ReturnType<typeof setTimeout> | undefined;
   private _ready = false;
+  /** Bumped when a full rescan is needed; a scan started for an older generation reruns. */
+  private generation = 0;
   private _truncated = false;
 
   /** Fires after a scan or a file change updates the references. */
@@ -63,13 +65,22 @@ export class WorkspaceReferences implements vscode.Disposable {
   }
 
   scan(): Promise<void> {
-    this.scanning ??= this.doScan().finally(() => {
+    this.scanning ??= (async () => {
+      // Settings or folders can change mid-scan; scan again until a whole pass is current.
+      for (;;) {
+        const generation = this.generation;
+        await this.doScan();
+        if (generation === this.generation) return;
+        this.files.clear();
+      }
+    })().finally(() => {
       this.scanning = undefined;
     });
     return this.scanning;
   }
 
   private scheduleFullScan(): void {
+    this.generation++;
     this.files.clear();
     this._ready = false;
     this.resetWatcher();
