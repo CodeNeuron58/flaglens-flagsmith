@@ -11,6 +11,9 @@
 
 <p align="center">
   <a href="https://github.com/CodeNeuron58/flaglens-flagsmith/actions/workflows/ci.yml"><img src="https://github.com/CodeNeuron58/flaglens-flagsmith/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=codeneuron58.flaglens-flagsmith"><img src="https://img.shields.io/visual-studio-marketplace/v/codeneuron58.flaglens-flagsmith?label=VS%20Code%20Marketplace&color=6633ff" alt="VS Code Marketplace"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=codeneuron58.flaglens-flagsmith"><img src="https://img.shields.io/visual-studio-marketplace/i/codeneuron58.flaglens-flagsmith?label=installs&color=6633ff" alt="Installs"></a>
+  <a href="https://open-vsx.org/extension/codeneuron58/flaglens-flagsmith"><img src="https://img.shields.io/open-vsx/v/codeneuron58/flaglens-flagsmith?label=Open%20VSX&color=a60ee5" alt="Open VSX"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-BSD--3--Clause-blue.svg" alt="BSD-3-Clause"></a>
 </p>
 
