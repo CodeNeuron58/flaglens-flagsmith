@@ -188,6 +188,13 @@ describe('FlagsmithClient', () => {
     });
   });
 
+  it('archives a flag with PATCH is_archived', async () => {
+    const { api, calls } = client({ 'PATCH /projects/2/features/7/': { id: 7, name: 'x', is_archived: true } });
+    await api.archiveFeature(2, 7);
+    expect(calls[0].method).toBe('PATCH');
+    expect(calls[0].body).toEqual({ is_archived: true });
+  });
+
   it('sends values in the typed shape', () => {
     expect(typedValue(7)).toEqual({ type: 'int', integer_value: 7 });
     expect(typedValue(true)).toEqual({ type: 'bool', boolean_value: true });

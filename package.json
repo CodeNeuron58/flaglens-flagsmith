@@ -147,6 +147,24 @@
         "title": "Wrap Selection in Flag",
         "category": "FlagLens",
         "icon": "$(symbol-boolean)"
+      },
+      {
+        "command": "flaglens.findReferences",
+        "title": "Find Flag References",
+        "category": "FlagLens",
+        "icon": "$(references)"
+      },
+      {
+        "command": "flaglens.cleanUpFlag",
+        "title": "Clean Up Flag…",
+        "category": "FlagLens",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "flaglens.showFlagHealth",
+        "title": "Show Flag Health",
+        "category": "FlagLens",
+        "icon": "$(pulse)"
       }
     ],
     "keybindings": [
@@ -188,6 +206,11 @@
           "command": "flaglens.signOut",
           "when": "view == flaglens.flags && flaglens.connected",
           "group": "more@4"
+        },
+        {
+          "command": "flaglens.showFlagHealth",
+          "when": "view == flaglens.flags && flaglens.connected",
+          "group": "more@0"
         }
       ],
       "editor/context": [
@@ -222,6 +245,16 @@
           "command": "flaglens.openInDashboard",
           "when": "view == flaglens.flags && viewItem =~ /^flag/",
           "group": "2_open"
+        },
+        {
+          "command": "flaglens.findReferences",
+          "when": "view == flaglens.flags && viewItem =~ /^flag/",
+          "group": "3_lifecycle@1"
+        },
+        {
+          "command": "flaglens.cleanUpFlag",
+          "when": "view == flaglens.flags && viewItem =~ /^flag/",
+          "group": "3_lifecycle@2"
         }
       ],
       "commandPalette": [
@@ -251,6 +284,10 @@
         },
         {
           "command": "flaglens.selectProject",
+          "when": "flaglens.connected"
+        },
+        {
+          "command": "flaglens.showFlagHealth",
           "when": "flaglens.connected"
         }
       ]

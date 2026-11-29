@@ -4,6 +4,9 @@ import * as vscode from 'vscode';
 import type { Environment, Feature, FeatureState, Project } from '../api/types';
 import { getSettings } from '../config';
 import { formatValue } from '../format';
+import type { WorkspaceReferences } from '../features/workspaceRefs';
+import { workspaceHealth } from '../features/lifecycle';
+import { healthSummary, type FlagHealth } from '../lifecycle/health';
 import type { Session } from '../session';
 
 export type FlagNode =
@@ -16,10 +19,16 @@ export class FlagsTreeProvider implements vscode.TreeDataProvider<FlagNode>, vsc
   private readonly emitter = new vscode.EventEmitter<FlagNode | undefined>();
   readonly onDidChangeTreeData = this.emitter.event;
   private readonly disposables: vscode.Disposable[] = [];
+  /** Computed once per refresh, when the root is rebuilt, and reused by every flag row. */
+  private healthSnapshot: FlagHealth | undefined;
 
-  constructor(private readonly session: Session) {
+  constructor(
+    private readonly session: Session,
+    private readonly refs?: WorkspaceReferences,
+  ) {
     this.disposables.push(
       this.emitter,
+      ...(refs ? [refs.onDidChange(() => this.emitter.fire(undefined))] : []),
       session.cache.onDidChange(() => this.emitter.fire(undefined)),
       session.onDidChangeEnvironment(() => this.emitter.fire(undefined)),
       vscode.workspace.onDidChangeConfiguration((e) => {
@@ -61,6 +70,20 @@ export class FlagsTreeProvider implements vscode.TreeDataProvider<FlagNode>, vsc
         return nodes;
       }
       nodes.push({ kind: 'project', project: cache.project });
+      this.healthSnapshot = this.refs ? workspaceHealth(this.session, this.refs) : undefined;
+      const health = this.healthSnapshot;
+      if (health) {
+        const problems = health.unused.length + health.missing.length;
+        nodes.push({
+          kind: 'message',
+          label: `Flag health: ${healthSummary(health)}`,
+          icon: problems ? 'pulse' : 'pass',
+          tooltip: problems
+            ? 'Unused: in Flagsmith but not referenced in this workspace. Missing: in code but not in Flagsmith. Click for details.'
+            : 'Every flag in Flagsmith is used, and every key in your code exists.',
+          command: { command: 'flaglens.showFlagHealth', title: 'Flag Health' },
+        });
+      }
       return nodes;
     }
 
@@ -141,7 +164,10 @@ export class FlagsTreeProvider implements vscode.TreeDataProvider<FlagNode>, vsc
         )
       : new vscode.ThemeIcon('question');
     const value = formatValue(state?.feature_state_value);
-    item.description = [on ? 'on' : state ? 'off' : 'no state', value].filter(Boolean).join(' · ');
+    const unused = this.healthSnapshot?.unused.includes(feature.name);
+    item.description = [on ? 'on' : state ? 'off' : 'no state', value, unused ? 'unused' : '']
+      .filter(Boolean)
+      .join(' · ');
     item.contextValue = on ? 'flag.on' : 'flag.off';
 
     const md = new vscode.MarkdownString(undefined, true);

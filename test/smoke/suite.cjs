@@ -17,6 +17,9 @@ const EXPECTED_COMMANDS = [
   'flaglens.openInDashboard',
   'flaglens.copyFlagName',
   'flaglens.showOutput',
+  'flaglens.findReferences',
+  'flaglens.cleanUpFlag',
+  'flaglens.showFlagHealth',
 ];
 
 async function run() {

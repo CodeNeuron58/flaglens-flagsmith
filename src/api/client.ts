@@ -112,6 +112,14 @@ export class FlagsmithClient {
    * Environments with v2 feature versioning reject direct feature-state edits, so they go
    * through the versioning endpoint and publish a new version immediately.
    */
+  /** Archives a flag: it disappears from lists but keeps its history (nothing is deleted). */
+  archiveFeature(projectId: number, featureId: number): Promise<Feature> {
+    return this.request<Feature>(`/projects/${projectId}/features/${featureId}/`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_archived: true }),
+    });
+  }
+
   async setFeatureEnabled(
     environment: Pick<Environment, 'id' | 'api_key' | 'use_v2_feature_versioning'>,
     state: Pick<FeatureState, 'id' | 'feature' | 'feature_state_value'>,

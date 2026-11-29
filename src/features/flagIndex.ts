@@ -74,6 +74,16 @@ export class FlagIndex implements vscode.Disposable {
     return entry;
   }
 
+  /** Scans text that isn't open in an editor (workspace-wide search). */
+  scanRaw(text: string): { refs: FlagReference[]; mentionsFlagsmith: boolean } {
+    return { refs: scanText(text, this.patterns), mentionsFlagsmith: mentionsFlagsmith(text) };
+  }
+
+  /** Language IDs FlagLens scans (from `flaglens.languages`). */
+  get scannedLanguages(): ReadonlySet<string> {
+    return this.languages;
+  }
+
   references(doc: vscode.TextDocument): LocatedReference[] {
     if (!this.isSupported(doc)) return [];
     return this.entry(doc).refs.map((ref) => ({ ...ref, range: toRange(doc, ref) }));

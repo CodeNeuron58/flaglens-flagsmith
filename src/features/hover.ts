@@ -16,6 +16,8 @@ export const HOVER_COMMANDS = [
   'flaglens.createFlag',
   'flaglens.toggleFlag',
   'flaglens.openInDashboard',
+  'flaglens.findReferences',
+  'flaglens.cleanUpFlag',
 ];
 
 export class FlagHoverProvider implements vscode.HoverProvider {
@@ -118,6 +120,8 @@ function knownFlag(md: vscode.MarkdownString, session: Session, feature: Feature
   if (session.dashboardLink(feature)) {
     links.push(`[$(link-external) Open in Flagsmith](${commandLink('flaglens.openInDashboard', [feature.name])})`);
   }
+  links.push(`[$(references) Find references](${commandLink('flaglens.findReferences', [feature.name])})`);
+  links.push(`[$(trash) Clean up](${commandLink('flaglens.cleanUpFlag', [feature.name])})`);
   links.push(`[$(refresh) Refresh](${commandLink('flaglens.refresh')})`);
   md.appendMarkdown(links.join(' · '));
   if (cache.status === 'error') {

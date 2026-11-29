@@ -6,6 +6,8 @@ import { createFlag } from './features/createFlag';
 import { FlagDiagnostics } from './features/diagnostics';
 import { ALL_DOCUMENTS, FlagIndex } from './features/flagIndex';
 import { FlagHoverProvider } from './features/hover';
+import { cleanUpFlag, findReferences, FlagReferenceProvider, showFlagHealth } from './features/lifecycle';
+import { WorkspaceReferences } from './features/workspaceRefs';
 import { FlagCodeLensProvider } from './features/codeLens';
 import { FlagQuickFixProvider } from './features/quickfix';
 import { toggleFlag } from './features/toggle';
@@ -22,13 +24,14 @@ export interface FlagLensTestApi {
 export async function activate(context: vscode.ExtensionContext): Promise<FlagLensTestApi | undefined> {
   const log = vscode.window.createOutputChannel('FlagLens');
   const session = new Session(new Credentials(context), log);
-  const tree = new FlagsTreeProvider(session);
+  const index = new FlagIndex(log);
+  const refs = new WorkspaceReferences(index, log);
+  const tree = new FlagsTreeProvider(session, refs);
   const treeView = vscode.window.createTreeView('flaglens.flags', {
     treeDataProvider: tree,
     showCollapseAll: true,
   });
 
-  const index = new FlagIndex(log);
   const codeLens = new FlagCodeLensProvider(session, index);
 
   const updateTreeDescription = () => {
@@ -41,7 +44,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<FlagLe
     tree,
     treeView,
     index,
+    refs,
     new StatusBar(session),
+    vscode.languages.registerReferenceProvider(ALL_DOCUMENTS, new FlagReferenceProvider(index, refs)),
+    // Scan the workspace once flags have loaded, so the sidebar can show unused / missing flags.
+    session.cache.onDidChange(() => {
+      if (session.cache.hasData && !refs.ready) void refs.ensureScanned();
+    }),
     new FlagDiagnostics(session, index),
     vscode.languages.registerHoverProvider(ALL_DOCUMENTS, new FlagHoverProvider(session, index)),
     vscode.languages.registerCodeActionsProvider(
@@ -58,6 +67,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<FlagLe
     )),
     vscode.commands.registerCommand('flaglens.wrapSelection', writeAction(() => wrapSelectionInFlag(session, context))),
 
+    vscode.commands.registerCommand('flaglens.findReferences', (arg?: unknown) => findReferences(session, index, refs, arg)),
+    vscode.commands.registerCommand('flaglens.cleanUpFlag', (arg?: unknown) => cleanUpFlag(session, index, refs, arg)),
+    vscode.commands.registerCommand('flaglens.showFlagHealth', () => showFlagHealth(session, refs)),
     vscode.commands.registerCommand('flaglens.connect', () => session.connect()),
     vscode.commands.registerCommand('flaglens.signOut', () => session.signOut()),
     vscode.commands.registerCommand('flaglens.refresh', () => session.refresh()),
