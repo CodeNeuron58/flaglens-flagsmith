@@ -3,7 +3,7 @@
   "displayName": "FlagLens for Flagsmith (Community)",
   "description": "Live Flagsmith flag states, typo warnings and one-click flag creation inside VS Code. Works with self-hosted Flagsmith and Flagsmith Cloud. Community extension, not affiliated with Flagsmith.",
   "version": "0.1.0",
-  "publisher": "flaglens",
+  "publisher": "codeneuron58",
   "license": "BSD-3-Clause",
   "icon": "media/icon.png",
   "galleryBanner": {
