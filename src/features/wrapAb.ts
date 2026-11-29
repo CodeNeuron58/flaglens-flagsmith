@@ -114,9 +114,11 @@ export async function wrapAsExperiment(session: Session, context: vscode.Extensi
   const link = session.dashboardLink(cache.getFeature(flagName) ?? feature);
   const choice = await vscode.window.showInformationMessage(
     `FlagLens: created "${flagName}" (control vs ${variantValue}, everyone on control for now) and wrapped both versions. Next: split the traffic in an experiment.`,
+    'Start Experiment…',
     ...(link ? ['Open in Flagsmith'] : []),
   );
-  if (choice && link) void vscode.env.openExternal(vscode.Uri.parse(link));
+  if (choice === 'Start Experiment…') void vscode.commands.executeCommand('flaglens.startExperiment', flagName);
+  else if (choice && link) void vscode.env.openExternal(vscode.Uri.parse(link));
 }
 
 async function pickTemplate(
