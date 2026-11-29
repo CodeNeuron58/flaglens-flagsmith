@@ -51,6 +51,8 @@
     "onLanguage:javascriptreact",
     "onLanguage:typescriptreact",
     "onLanguage:python",
+    "onLanguage:go",
+    "onLanguage:java",
     "onStartupFinished"
   ],
   "contributes": {
@@ -280,7 +282,9 @@
             "javascriptreact",
             "typescript",
             "typescriptreact",
-            "python"
+            "python",
+            "go",
+            "java"
           ],
           "markdownDescription": "Language IDs FlagLens scans for flag keys.",
           "order": 4
@@ -288,7 +292,7 @@
         "flaglens.detection.useDefaultPatterns": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Detect the standard Flagsmith SDK calls (`hasFeature`, `getValue`, `isFeatureEnabled`, `getFeatureValue`, `getFlag`, `is_feature_enabled`, `get_feature_value`, `get_flag`, `useFlags([...])`).",
+          "markdownDescription": "Detect the standard Flagsmith SDK calls (`hasFeature`, `getValue`, `isFeatureEnabled`, `getFeatureValue`, `getFlag`, `is_feature_enabled`, `get_feature_value`, `get_flag`, the Go names such as `IsFeatureEnabled`, the experiment calls `getExperimentFlag`, `useExperiment` and `get_experiment_flag`, and `useFlags([...])`).",
           "order": 5
         },
         "flaglens.detection.customPatterns": {

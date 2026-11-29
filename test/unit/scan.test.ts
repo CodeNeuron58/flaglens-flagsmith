@@ -26,6 +26,19 @@ describe('scanText with default patterns', () => {
     expectRangesMatch(text);
   });
 
+  it('covers experiment and Go SDK calls', () => {
+    const text = [
+      "flagsmith.getExperimentFlag('exp_js')",
+      "const v = useExperiment('exp_react')",
+      'flagsmith.get_experiment_flag("exp_py", identifier="u1")',
+      'client.GetExperimentFlag(ctx, "exp_go", ec)',
+      'flags.IsFeatureEnabled("go_flag")',
+      'flags.GetFeatureValue("go_value")',
+    ].join('\n');
+    expect(keys(text)).toEqual(['exp_js', 'exp_react', 'exp_py', 'exp_go', 'go_flag', 'go_value']);
+    expectRangesMatch(text);
+  });
+
   it('finds keys with hyphens and dots', () => {
     const text = "flags.isFeatureEnabled('checkout-v2.beta')";
     expect(keys(text)).toEqual(['checkout-v2.beta']);

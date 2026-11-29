@@ -133,6 +133,9 @@ Stop the server with `docker compose -f demo/docker-compose.yml down` (add `-v` 
 | JavaScript / React client | `flagsmith.hasFeature('key')`, `flagsmith.getValue('key')`, `useFlags(['key', …])` |
 | Node.js server | `flags.isFeatureEnabled('key')`, `flags.getFeatureValue('key')`, `flags.getFlag('key')` |
 | Python | `flags.is_feature_enabled("key")`, `flags.get_feature_value("key")`, `flags.get_flag("key")` |
+| Go | `flags.IsFeatureEnabled("key")`, `flags.GetFeatureValue("key")`, `flags.GetFlag("key")` |
+| Java | `flags.isFeatureEnabled("key")`, `flags.getFeatureValue("key")` |
+| Experiments (any SDK) | `getExperimentFlag('key')`, `useExperiment('key')`, `get_experiment_flag("key")`, `GetExperimentFlag(ctx, "key", …)` |
 
 Keys can use single quotes, double quotes or backticks, and contain letters, numbers, `_`,
 `.` and `-`.

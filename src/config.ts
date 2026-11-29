@@ -25,6 +25,8 @@ export const DEFAULT_LANGUAGES = [
   'typescript',
   'typescriptreact',
   'python',
+  'go',
+  'java',
 ];
 
 export function getSettings(): FlagLensSettings {
