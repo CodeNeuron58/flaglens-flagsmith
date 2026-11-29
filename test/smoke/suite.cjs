@@ -23,6 +23,8 @@ const EXPECTED_COMMANDS = [
   'flaglens.wrapAsExperiment',
   'flaglens.createMetric',
   'flaglens.startExperiment',
+  'flaglens.refreshExperimentResults',
+  'flaglens.rollOutWinner',
 ];
 
 async function run() {

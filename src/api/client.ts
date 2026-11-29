@@ -132,6 +132,28 @@ export class FlagsmithClient {
     });
   }
 
+  /**
+   * Ends an experiment and decides what the flag serves afterwards: the control, one variation
+   * (by option id), or nothing (flag disabled). Can't be undone.
+   */
+  completeExperiment(
+    environmentKey: string,
+    experimentId: number,
+    decision: 'control' | 'variant' | 'disable',
+    variantOptionId?: number,
+  ): Promise<Experiment> {
+    return this.request<Experiment>(
+      `/environments/${encodeURIComponent(environmentKey)}/experiments/${experimentId}/complete/`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          rollout_decision: decision,
+          ...(decision === 'variant' ? { rollout_variant: variantOptionId } : {}),
+        }),
+      },
+    );
+  }
+
   startExperiment(environmentKey: string, experimentId: number): Promise<Experiment> {
     return this.request<Experiment>(
       `/environments/${encodeURIComponent(environmentKey)}/experiments/${experimentId}/start/`,

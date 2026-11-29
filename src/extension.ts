@@ -15,6 +15,7 @@ import { wrapSelectionInFlag } from './features/wrap';
 import { wrapAsExperiment } from './features/wrapAb';
 import { createMetric } from './features/metrics';
 import { startExperiment } from './features/experiments';
+import { ExperimentResults, refreshExperimentResults, rollOutWinner } from './features/experimentCard';
 import { Session } from './session';
 import { FlagsTreeProvider, type FlagNode } from './views/flagsTree';
 import { StatusBar } from './views/statusBar';
@@ -29,6 +30,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<FlagLe
   const session = new Session(new Credentials(context), log);
   const index = new FlagIndex(log);
   const refs = new WorkspaceReferences(index, log);
+  const experimentResults = new ExperimentResults(session);
   const tree = new FlagsTreeProvider(session, refs);
   const treeView = vscode.window.createTreeView('flaglens.flags', {
     treeDataProvider: tree,
@@ -55,7 +57,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<FlagLe
       if (session.cache.hasData && !refs.ready) void refs.ensureScanned();
     }),
     new FlagDiagnostics(session, index),
-    vscode.languages.registerHoverProvider(ALL_DOCUMENTS, new FlagHoverProvider(session, index)),
+    vscode.languages.registerHoverProvider(ALL_DOCUMENTS, new FlagHoverProvider(session, index, experimentResults)),
     vscode.languages.registerCodeActionsProvider(
       ALL_DOCUMENTS,
       new FlagQuickFixProvider(session),
@@ -70,6 +72,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<FlagLe
     )),
     vscode.commands.registerCommand('flaglens.wrapSelection', writeAction(() => wrapSelectionInFlag(session, context))),
     vscode.commands.registerCommand('flaglens.createMetric', writeAction((event?: unknown) => createMetric(session, index, event))),
+    vscode.commands.registerCommand('flaglens.refreshExperimentResults', (id?: unknown, env?: unknown) =>
+      refreshExperimentResults(session, experimentResults, id, env),
+    ),
+    vscode.commands.registerCommand('flaglens.rollOutWinner', writeAction((id?: unknown, env?: unknown) =>
+      rollOutWinner(session, experimentResults, id, env),
+    )),
     vscode.commands.registerCommand('flaglens.startExperiment', writeAction((arg?: unknown) => startExperiment(session, index, arg))),
     vscode.commands.registerCommand('flaglens.wrapAsExperiment', writeAction(() => wrapAsExperiment(session, context))),
 

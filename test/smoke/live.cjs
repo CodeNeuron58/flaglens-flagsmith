@@ -53,11 +53,23 @@ async function checks(session) {
   await vscode.window.showTextDocument(doc);
 
   // The planted typo gets a warning with a suggestion, and nothing else does.
-  const diagnostics = await waitFor('the typo warning', () => {
+  const all = await waitFor('the typo warnings', () => {
     const d = vscode.languages.getDiagnostics(doc.uri).filter((x) => x.source === 'FlagLens');
-    return d.length ? d : undefined;
+    return d.length >= 2 ? d : undefined;
   });
+  const diagnostics = all.filter((d) => d.code === 'unknown-flag');
   assert.equal(diagnostics.length, 1, 'exactly one unknown flag');
+
+  // Round 02: the planted event typo, trackEvent('Purchase'), against the metric on "purchase".
+  const events = all.filter((d) => String(d.code).startsWith('event-'));
+  assert.equal(events.length, 1, `exactly one event problem (${all.map((d) => d.message)})`);
+  assert.equal(events[0].code, 'event-case');
+  assert.equal(events[0].severity, vscode.DiagnosticSeverity.Error);
+  assert.match(events[0].message, /case-sensitive.*"purchase"/);
+  const eventFixes = (await vscode.commands.executeCommand('vscode.executeCodeActionProvider', doc.uri, events[0].range)).map(
+    (a) => a.title,
+  );
+  assert.ok(eventFixes.includes("Change to 'purchase'"), `event rename fix (${eventFixes})`);
   assert.match(diagnostics[0].message, /"new_chekout".*Did you mean "new_checkout"/);
 
   // Quick fixes: rename to the suggestion, or create the flag.
@@ -81,6 +93,24 @@ async function checks(session) {
     await vscode.commands.executeCommand('vscode.executeHoverProvider', doc.uri, at("'checkout_button_color'")),
   );
   assert.match(color, /%/, 'hover shows the A/B split');
+
+  // Round 04: the experiment card in the same hover, with live results per variant.
+  assert.match(color, /Experiment: Checkout button colour/, 'experiment card');
+  assert.match(color, /running in Development/);
+  assert.match(color, /Chance to beat control/);
+  assert.match(color, /green/);
+  assert.match(color, /Refresh results/);
+
+  // Hover on the event shows which metric counts it (and the case problem).
+  const eventHover = hoverText(await vscode.commands.executeCommand('vscode.executeHoverProvider', doc.uri, at("'Purchase'")));
+  assert.match(eventHover, /case-sensitive/);
+
+  // Lifecycle: references across the workspace, and flag health.
+  const refs = await vscode.commands.executeCommand('vscode.executeReferenceProvider', doc.uri, at("'dark_mode'"));
+  assert.ok(refs.length >= 1, 'references to dark_mode');
+  assert.ok(refs.every((r) => r.uri.fsPath.includes('shop')), 'references are in the demo shop');
+  const pyRefs = await vscode.commands.executeCommand('vscode.executeReferenceProvider', doc.uri, at("'free_shipping'"));
+  assert.ok(pyRefs.some((r) => r.uri.fsPath.endsWith('.py')), 'references include the Python file');
 
   // CodeLens summarises each flag; the typo gets a create lens.
   const lenses = await vscode.commands.executeCommand('vscode.executeCodeLensProvider', doc.uri, 20);

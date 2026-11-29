@@ -183,6 +183,18 @@
         "title": "Start Experiment…",
         "category": "FlagLens",
         "icon": "$(beaker)"
+      },
+      {
+        "command": "flaglens.refreshExperimentResults",
+        "title": "Refresh Experiment Results",
+        "category": "FlagLens",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "flaglens.rollOutWinner",
+        "title": "Roll Out Experiment Winner…",
+        "category": "FlagLens",
+        "icon": "$(rocket)"
       }
     ],
     "keybindings": [
@@ -335,6 +347,14 @@
         {
           "command": "flaglens.startExperiment",
           "when": "flaglens.connected && !config.flaglens.readOnly"
+        },
+        {
+          "command": "flaglens.refreshExperimentResults",
+          "when": "false"
+        },
+        {
+          "command": "flaglens.rollOutWinner",
+          "when": "false"
         }
       ]
     },

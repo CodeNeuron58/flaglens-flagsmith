@@ -9,6 +9,7 @@ import { formatSplit, formatValue, multivariateSplit } from '../format';
 import { suggest } from '../fuzzy';
 import type { Session } from '../session';
 import { escapeMd } from '../views/flagsTree';
+import { appendExperimentCard, type ExperimentResults } from './experimentCard';
 import type { FlagIndex } from './flagIndex';
 
 export const HOVER_COMMANDS = [
@@ -20,15 +21,18 @@ export const HOVER_COMMANDS = [
   'flaglens.findReferences',
   'flaglens.cleanUpFlag',
   'flaglens.createMetric',
+  'flaglens.refreshExperimentResults',
+  'flaglens.rollOutWinner',
 ];
 
 export class FlagHoverProvider implements vscode.HoverProvider {
   constructor(
     private readonly session: Session,
     private readonly index: FlagIndex,
+    private readonly experiments?: ExperimentResults,
   ) {}
 
-  provideHover(doc: vscode.TextDocument, position: vscode.Position): vscode.Hover | undefined {
+  async provideHover(doc: vscode.TextDocument, position: vscode.Position): Promise<vscode.Hover | undefined> {
     const ref = this.index.referenceAt(doc, position);
     const event = ref ? undefined : this.index.eventAt(doc, position);
     if (!ref && !event) return undefined;
@@ -37,6 +41,10 @@ export class FlagHoverProvider implements vscode.HoverProvider {
     md.supportHtml = false;
     if (ref) {
       buildHover(md, this.session, ref.key);
+      const feature = this.session.cache.getFeature(ref.key);
+      if (feature && this.experiments) {
+        await appendExperimentCard(md, this.session, feature, this.experiments, commandLink);
+      }
       return new vscode.Hover(md, ref.range);
     }
     if (!eventHover(md, this.session, event!.key)) return undefined;
