@@ -16,7 +16,7 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/CodeNeuron58/flaglens-flagsmith/main/media/hero.gif" alt="FlagLens catching a flag-name typo, then the shop shipping the new checkout" width="900"></p>
 
-<!-- Demo video: add the YouTube link here, e.g. <p align="center"><a href="https://youtu.be/..."><b>▶ Watch the 2½-minute demo</b></a></p> -->
+<p align="center"><a href="https://youtu.be/MzGsiwKruzs"><b>▶ Watch the 2½-minute demo on YouTube</b></a></p>
 
 A mistyped flag name doesn't crash anything. The SDK quietly returns `false`, and your new
 feature never ships. A mistyped *metric event* is worse: the experiment runs for days and
@@ -64,6 +64,8 @@ FlagLens does both, in VS Code.
 | **After the round** | Rolling out offers **Clean Up the Code**: FlagLens removes the A/B checks and keeps the winning variation's code, then offers to archive the flag. |
 
 ### See it in action
+
+Full walkthrough with narration: **[demo video on YouTube](https://youtu.be/MzGsiwKruzs)** (2:41).
 
 **Round 01: Wrap as A/B Test.** Select code, name the flag and the variant: FlagLens creates the
 multivariate flag in Flagsmith and writes the experiment check.
