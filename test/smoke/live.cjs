@@ -103,6 +103,12 @@ async function checks(session, tree) {
   assert.match(color, /green/);
   assert.match(color, /Refresh results/);
   assert.match(color, /95% interval/, 'card shows the credible interval');
+  // Markdown escapes brackets as \( \), so allow either.
+  assert.match(color, /control \\?\(blue\\?\)/, 'control row shows its value');
+  assert.ok(
+    color.includes('Development: control "blue" 34% · "green" 33% · "orange" 33% _(experiment)_'),
+    `hover shows the experiment's split:\n${color}`,
+  );
   assert.match(color, /Open panel/);
 
   // The experiment panel opens as a tab.
@@ -139,7 +145,7 @@ async function checks(session, tree) {
   const lensTitles = lenses.map((l) => l.command?.title ?? '');
   assert.ok(lensTitles.some((t) => t.includes('dark_mode:')), `dark_mode lens (${lensTitles})`);
   assert.ok(lensTitles.some((t) => t.includes('new_chekout') && t.includes('not in Flagsmith')), 'typo lens');
-  assert.ok(lensTitles.some((t) => t.includes('Purchase: no metric counts this event')), `event lens (${lensTitles})`);
+  assert.ok(lensTitles.some((t) => t.includes('Purchase: did you mean "purchase"?') && t.includes('case-sensitive')), `event lens (${lensTitles})`);
 }
 
 module.exports = { run };
