@@ -26,4 +26,5 @@ echo "Installing the demo shop…"
 (cd shop && npm install --silent --no-fund --no-audit)
 
 echo "Starting the demo shop on http://localhost:3000 (Ctrl+C to stop)…"
+echo "Tip: in another terminal, run \"node demo/simulate.mjs\" to send simulated visitors to the A/B test."
 cd shop && exec node server.js

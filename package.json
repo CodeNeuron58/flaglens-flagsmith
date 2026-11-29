@@ -362,7 +362,7 @@
       {
         "id": "flaglens.getStarted",
         "title": "Get started with FlagLens",
-        "description": "Connect to your Flagsmith server and catch flag bugs before they ship.",
+        "description": "Connect to your Flagsmith server, catch flag bugs, A/B test and clean up, all in the editor.",
         "steps": [
           {
             "id": "connect",
@@ -414,6 +414,28 @@
             },
             "completionEvents": [
               "onCommand:flaglens.toggleFlag"
+            ]
+          },
+          {
+            "id": "experiment",
+            "title": "Run an A/B test, ship the winner",
+            "description": "Wrap code as an A/B test, pick a metric, split the traffic, then roll out the winner.\n[Wrap as A/B Test](command:flaglens.wrapAsExperiment)",
+            "media": {
+              "markdown": "media/walkthrough/experiment.md"
+            },
+            "completionEvents": [
+              "onCommand:flaglens.startExperiment"
+            ]
+          },
+          {
+            "id": "cleanup",
+            "title": "Clean up when you're done",
+            "description": "Remove a finished flag's checks and keep the winning code.\n[Show Flag Health](command:flaglens.showFlagHealth)",
+            "media": {
+              "markdown": "media/walkthrough/cleanup.md"
+            },
+            "completionEvents": [
+              "onCommand:flaglens.cleanUpFlag"
             ]
           }
         ]

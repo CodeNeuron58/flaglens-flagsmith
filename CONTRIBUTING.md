@@ -34,7 +34,7 @@ configuration opens `demo/shop` directly. Code changes rebuild automatically
 | `npm run typecheck` | TypeScript, no emit |
 | `npm test` | Vitest unit tests (pure modules) |
 | `npm run test:smoke` | Launches VS Code and checks the extension activates (run `npm run build` first) |
-| `npm run test:live` | Runs the extension against the demo server: connect, typo warning, quick fixes, hover, CodeLens (needs `bash demo/start.sh` and `npm run build`) |
+| `npm run test:live` | Runs the extension against the demo server: connect, flag and event typos, quick fixes, hover, experiment card, references, CodeLens (needs `bash demo/start.sh` and `npm run build`) |
 | `npm run package` | Builds the `.vsix` |
 
 CI runs all of these on every push and pull request.
@@ -46,16 +46,20 @@ src/
   extension.ts          wires everything on activate
   config.ts             settings + secret storage
   session.ts            connect / sign out / refresh / active environment
-  cache.ts              projects, environments, flags and states in memory (pure)
+  cache.ts              projects, environments, flags, states, metrics, experiments (pure)
   api/client.ts         the only module that calls Flagsmith (pure)
-  detect/               regex patterns and the scanner (pure)
+  detect/               flag-key patterns, the scanner, metric-event detection (pure)
   fuzzy.ts              "did you mean" suggestions (pure)
   format.ts             display helpers (pure)
-  features/             hover, diagnostics, quick fixes, wrap, toggle, CodeLens
+  lifecycle/            clean-up engine, flag health, experiment results, splits (pure)
+  features/             hover, diagnostics, quick fixes, wrap, A/B wrap, toggle, CodeLens,
+                        workspace references, clean up, metrics, experiments
   views/                sidebar tree and status bar
 test/unit/              Vitest tests for the pure modules
-test/smoke/             @vscode/test-electron smoke test
-demo/                   Docker Compose Flagsmith, seed script, demo shop
+test/unit/fixtures/     real Flagsmith responses (no keys) for parser tests
+test/smoke/             @vscode/test-electron smoke test and live suite
+demo/                   Docker Compose Flagsmith (Experimentation on), seed, demo shop,
+                        simulate.mjs traffic generator
 ```
 
 Two rules keep the extension fast and safe:
