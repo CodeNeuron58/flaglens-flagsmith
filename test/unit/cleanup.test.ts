@@ -89,6 +89,25 @@ describe('cleanUpAt: if / else', () => {
     expect(clean(py, 'k', 'on', 'python')).toBe('new()\nrest()\n');
     expect(clean(py, 'k', 'off', 'python')).toBe('old()\nrest()\n');
   });
+  it('keeps a column-0 comment inside a Python block', () => {
+    const py = [
+      'def f():',
+      '    if flags.is_feature_enabled("k"):',
+      '        a()',
+      '# note',
+      '        b()',
+      '    else:',
+      '        c()',
+      '    done()',
+      '',
+    ].join('\n');
+    expect(clean(py, 'k', 'on', 'python')).toBe(['def f():', '    a()', '# note', '    b()', '    done()', ''].join('\n'));
+    expect(clean(py, 'k', 'off', 'python')).toBe(['def f():', '    c()', '    done()', ''].join('\n'));
+  });
+  it('refuses Python blocks with triple-quoted strings', () => {
+    const py = ['if flags.is_feature_enabled("k"):', '    x = """', 'multi', '"""', 'rest()', ''].join('\n');
+    expect(clean(py, 'k', 'on', 'python')).toMatch(/triple-quoted/);
+  });
   it('drops a lone `pass`', () => {
     expect(clean('if flags.is_feature_enabled("k"):\n    pass\nnext()\n', 'k', 'on', 'python')).toBe('next()\n');
   });

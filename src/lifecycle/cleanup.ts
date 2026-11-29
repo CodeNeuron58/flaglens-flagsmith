@@ -166,11 +166,18 @@ function indentOf(line: string): string {
 }
 
 /** Re-indents lines so the least-indented one starts at `indent`; blank lines stay blank. */
-function reindent(lines: string[], indent: string): string[] {
-  const nonBlank = lines.filter((l) => l.trim());
+function reindent(lines: string[], indent: string, commentPrefix?: string): string[] {
+  const isComment = (l: string) => commentPrefix !== undefined && l.trim().startsWith(commentPrefix);
+  const code = lines.filter((l) => l.trim() && !isComment(l));
+  const nonBlank = code.length ? code : lines.filter((l) => l.trim());
   if (!nonBlank.length) return [];
   const min = Math.min(...nonBlank.map((l) => indentOf(l).length));
-  return lines.map((l) => (l.trim() ? indent + l.slice(min) : ''));
+  return lines.map((l) => {
+    if (!l.trim()) return '';
+    // A comment left of the code (e.g. at column 0) stays exactly where it was.
+    if (isComment(l) && indentOf(l).length < min) return l;
+    return indent + l.slice(min);
+  });
 }
 
 function trimBlankEdges(lines: string[]): string[] {
@@ -376,7 +383,11 @@ function cleanPython(text: string, keyOffset: number, key: string, keep: KeepSid
 
   const block = (from: number): { lines: string[]; next: number } => {
     let i = from;
-    while (i < lines.length && (!lines[i].trim() || indentOf(lines[i]).length > indent.length)) i++;
+    // Blank lines and comment-only lines don't end a block (a comment can sit at column 0).
+    const continues = (l: string) => !l.trim() || l.trim().startsWith('#') || indentOf(l).length > indent.length;
+    while (i < lines.length && continues(lines[i])) i++;
+    // ...but comments right after the block's last statement belong after it.
+    while (i > from && (!lines[i - 1].trim() || (lines[i - 1].trim().startsWith('#') && indentOf(lines[i - 1]).length <= indent.length))) i--;
     // Trailing blank lines belong after the block.
     let end = i;
     while (end > from && !lines[end - 1].trim()) end--;
@@ -385,6 +396,9 @@ function cleanPython(text: string, keyOffset: number, key: string, keep: KeepSid
 
   const body = block(lineIndex + 1);
   if (!body.lines.length) return { ok: false, reason: 'The if has no indented block.' };
+  if (body.lines.some((l) => l.includes('"""') || l.includes("'''"))) {
+    return { ok: false, reason: 'The block contains a triple-quoted string, which FlagLens can\'t re-indent safely.' };
+  }
   let elseLines: string[] = [];
   let lastLine = body.next; // exclusive
   const elseLine = lines[body.next];
@@ -397,7 +411,7 @@ function cleanPython(text: string, keyOffset: number, key: string, keep: KeepSid
     lastLine = elseBlock.next;
   }
 
-  let kept = reindent(decision.takeBody ? body.lines : elseLines, indent);
+  let kept = reindent(decision.takeBody ? body.lines : elseLines, indent, '#');
   if (kept.length === 1 && kept[0].trim() === 'pass') kept = [];
 
   const offsets = lineOffsets(text);
